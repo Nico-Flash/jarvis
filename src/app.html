@@ -123,6 +123,12 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .mbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-2)}
 .mbar i{display:block;height:100%}
 .mleg{display:flex;gap:14px;font-size:12px;margin-top:5px;color:var(--muted)}
+.ings{display:grid;gap:8px}
+.ing{display:grid;grid-template-columns:minmax(0,1fr) 72px 62px 36px;gap:6px;align-items:center}
+.ing input,.ing select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 8px;width:100%;min-width:0}
+.ing button{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2)}
+.ing-r{grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px}
+.ing-r:empty{display:none}
 .list{display:grid;gap:8px}
 .item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:4px 1fr auto;gap:12px;align-items:start;min-width:0}
 .item .bar{align-self:stretch;border-radius:3px;background:var(--muted)}
@@ -604,6 +610,8 @@ const FDB=[
  ["Proteína en polvo","whey|proteina en polvo|batido de proteina|scoop|cacito",30,380,78,7,6,30],
  ["Tofu","tofu|tempeh|seitan",150,120,13,2,7,150],
  ["Arroz","arroz",200,130,2.7,28,0.3,200,[355,7,78,1]],
+ ["Ñoquis","noqui|gnocchi|gnoqui|nioqui|nocchi",200,150,3.5,32,0.5,200],
+ ["Tortilla de trigo","tortilla de trigo|wrap|fajita|burrito",80,300,8,50,7,40],
  ["Pasta","pasta|macarron|espagueti|spaghetti|tallarin|fideo|penne|lasana|lasagna",200,155,5.5,30,1,200,[360,12.5,72,1.5]],
  ["Quinoa","quinoa",150,120,4.4,21,1.9,150,[368,14,64,6]],
  ["Cuscús","cuscus",150,112,3.8,23,0.2,150,[376,13,77,0.6]],
@@ -683,6 +691,32 @@ function renderEstimate(){
    (r.items.length?'<div style="margin-top:8px">'+pctBar(r.tot.p,r.tot.c,r.tot.f)+'</div><p class="small muted" style="margin:6px 0 0">Estimación aproximada. Si no pones cantidades uso una ración normal; añade "200 g" o "2 huevos" para afinar.</p>':"");
 }
 
+/* ---------- ingredientes uno a uno ---------- */
+const COUNTABLE=new Set(["Huevo","Pan","Pan integral","Plátano","Manzana","Naranja","Dátiles","Tortitas de arroz","Galletas","Fiambre de pavo","Yogur","Yogur proteico","Yogur griego","Yogur griego 0%","Tortilla de trigo","Bollería"]);
+function ingRow(){return '<div class="ing" data-ing><input class="ing-n" list="fdlist" placeholder="Alimento" aria-label="Alimento" autocomplete="off"><input class="ing-q" type="number" min="0" step="any" inputmode="decimal" placeholder="Cant." aria-label="Cantidad"><select class="ing-u" aria-label="Unidad"><option value="g">g</option><option value="ud">ud</option></select><button type="button" data-rming aria-label="Quitar ingrediente">×</button><div class="ing-r"></div></div>';}
+const findFood=name=>{const t=" "+norm(name);return FDB.find(x=>x.re.test(t)||norm(x.n)===norm(name).trim());};
+function autoUnit(row){const fd=findFood(row.querySelector(".ing-n").value);if(fd&&!row.querySelector(".ing-q").value)row.querySelector(".ing-u").value=COUNTABLE.has(fd.n)?"ud":"g";}
+function calcIngs(){
+  const rows=[...document.querySelectorAll("#ings [data-ing]")].map(r=>{
+    const name=r.querySelector(".ing-n").value.trim(),q=parseFloat(r.querySelector(".ing-q").value),u=r.querySelector(".ing-u").value,out=r.querySelector(".ing-r");
+    if(!name){out.textContent="";return{name:"",r};}
+    const fd=findFood(name);
+    if(!fd){out.innerHTML='<span style="color:var(--gym)">No lo reconozco. Pon los números a mano abajo.</span>';return{name,q:q||"",u,r};}
+    const raw=/crudo|en seco/.test(norm(name))&&fd.raw;const v=raw?{kcal:fd.raw[0],p:fd.raw[1],c:fd.raw[2],f:fd.raw[3]}:fd;
+    const g=q>0?(u==="ud"?q*fd.unit:q):fd.por;const k=g/100;
+    const it={name,q:q||"",u,g:Math.round(g),kcal:v.kcal*k,p:v.p*k,c:v.c*k,f:v.f*k};
+    out.innerHTML='<span class="num">'+esc(fd.n)+(raw?" (crudo)":"")+" · "+it.g+" g"+(q>0?"":" (ración normal)")+" · "+Math.round(it.kcal)+" kcal · P "+Math.round(it.p)+" · C "+Math.round(it.c)+" · G "+Math.round(it.f)+"</span>";
+    return it;});
+  const ok=rows.filter(x=>x.kcal!=null);
+  const tot=ok.reduce((t,x)=>({kcal:t.kcal+x.kcal,p:t.p+x.p,c:t.c+x.c,f:t.f+x.f}),{kcal:0,p:0,c:0,f:0});
+  const kc=$("#f_kcal");
+  if(kc&&!kc.dataset.manual){kc.value=ok.length?Math.round(tot.kcal):"";$("#f_p").value=ok.length?Math.round(tot.p):"";$("#f_c").value=ok.length?Math.round(tot.c):"";$("#f_f").value=ok.length?Math.round(tot.f):"";}
+  const box=$("#est");
+  if(box)box.innerHTML=ok.length?'<div class="spread"><b>Total</b><span class="num">'+Math.round(tot.kcal)+" kcal · P "+Math.round(tot.p)+" · C "+Math.round(tot.c)+" · G "+Math.round(tot.f)+'</span></div><div style="margin-top:8px">'+pctBar(tot.p,tot.c,tot.f)+'</div><p class="small muted" style="margin:6px 0 0">Estimación aproximada.</p>':
+    '<span class="small muted">Escribe cada alimento con su cantidad: por ejemplo "Pollo" 200 g y "Huevo" 3 ud. El total se calcula solo.</span>';
+  return{rows:rows.map(({r,...x})=>x),tot};
+}
+
 /* ---------- formularios ---------- */
 let sheetEl=null;
 function openSheet(html,onSubmit){
@@ -739,14 +773,24 @@ function addForm(kind,tpl){
     const h=now().getHours();const guess=h<11?"Desayuno":h<13?"Media mañana":h<17?"Comida":h<20?"Merienda":"Cena";
     const dv=foodDay===dayKey(now())?nowS:foodDay+"T"+pad(h)+":"+pad(now().getMinutes());
     openSheet(head("Nueva comida","var(--nut)")+'<div class="grid2">'+fld("f_meal","Comida",sel("f_meal",["Desayuno","Media mañana","Comida","Merienda","Cena","Pre-entreno","Post-entreno","Snack"],guess))+fld("f_date","Fecha y hora",inp("f_date","datetime-local",'value="'+dv+'" required'))+"</div>"+
-      fld("f_desc","Qué has comido",'<textarea id="f_desc" name="f_desc" rows="2" placeholder="Pechuga de pavo con queso proteico, puré de calabaza y pasta"></textarea>')+'<div class="est" id="est" aria-live="polite"></div>'+
+      fld("f_desc","Nombre del plato (opcional)",inp("f_desc","text",'placeholder="Pollo con huevos"'))+
+      '<div class="field"><label>Ingredientes</label><div id="ings" class="ings">'+ingRow()+ingRow()+'</div><button type="button" class="btn ghost" id="addIng">'+ico("plus")+'Añadir ingrediente</button></div>'+
+      '<datalist id="fdlist">'+FDB.map(x=>'<option value="'+esc(x.n)+'">').join("")+'</datalist>'+
+      '<div class="est" id="est" aria-live="polite"></div>'+
       '<div class="grid4">'+fld("f_kcal","Kcal",inp("f_kcal","number",'min="0" inputmode="numeric"'))+fld("f_p","Prot. g",inp("f_p","number",'min="0" inputmode="numeric"'))+fld("f_c","Carb. g",inp("f_c","number",'min="0" inputmode="numeric"'))+fld("f_f","Grasa g",inp("f_f","number",'min="0" inputmode="numeric"'))+"</div>"+foot,
-      f=>{if(!f.f_date.value||(!f.f_desc.value.trim()&&!f.f_kcal.value))return invalid(f,"Escribe qué has comido o las calorías.");
-        commit("meals",{id:uid(),date:f.f_date.value,meal:f.f_meal.value,desc:f.f_desc.value.trim(),kcal:f.f_kcal.value,p:f.f_p.value,c:f.f_c.value,f:f.f_f.value});foodDay=f.f_date.value.slice(0,10);render();});
-    {let tm;$("#f_desc").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(renderEstimate,250);});
-     ["f_kcal","f_p","f_c","f_f"].forEach(id=>$("#"+id).addEventListener("input",e=>{$("#f_kcal").dataset.manual="1";}));
-     renderEstimate();}
-    if(tpl){$("#f_meal").value=tpl.meal;$("#f_desc").value=tpl.name;$("#f_kcal").value=tpl.kcal;$("#f_kcal").dataset.manual="1";$("#f_p").value=tpl.p;$("#f_c").value=tpl.c;$("#f_f").value=tpl.f;}
+      f=>{const r=calcIngs();const list=r.rows.filter(x=>x.name).map(x=>x.name+(x.q?" "+x.q+" "+(x.u==="ud"?(x.q==1?"ud":"uds"):"g"):""));
+        const desc=f.f_desc.value.trim()||list.join(", ");
+        if(!f.f_date.value||(!desc&&!f.f_kcal.value))return invalid(f,"Añade al menos un ingrediente o las calorías.");
+        commit("meals",{id:uid(),date:f.f_date.value,meal:f.f_meal.value,desc:desc+(f.f_desc.value.trim()&&list.length?" ("+list.join(", ")+")":""),ing:r.rows.filter(x=>x.name),kcal:f.f_kcal.value,p:f.f_p.value,c:f.f_c.value,f:f.f_f.value});foodDay=f.f_date.value.slice(0,10);render();});
+    const ings=$("#ings");
+    ings.addEventListener("input",e=>{const row=e.target.closest("[data-ing]");if(row&&e.target.classList.contains("ing-n"))autoUnit(row);calcIngs();});
+    ings.addEventListener("change",()=>calcIngs());
+    ings.addEventListener("click",e=>{const b=e.target.closest("[data-rming]");if(b){if(ings.children.length>1)b.closest("[data-ing]").remove();else b.closest("[data-ing]").querySelectorAll("input").forEach(i=>i.value="");calcIngs();}});
+    $("#addIng").addEventListener("click",()=>{ings.insertAdjacentHTML("beforeend",ingRow());ings.lastElementChild.querySelector(".ing-n").focus();});
+    ["f_kcal","f_p","f_c","f_f"].forEach(id=>$("#"+id).addEventListener("input",()=>{$("#f_kcal").dataset.manual="1";}));
+    calcIngs();
+    if(tpl){$("#f_meal").value=tpl.meal;$("#f_desc").value=tpl.name;$("#f_kcal").value=tpl.kcal;$("#f_kcal").dataset.manual="1";$("#f_p").value=tpl.p;$("#f_c").value=tpl.c;$("#f_f").value=tpl.f;
+      $("#est").innerHTML='<span class="small muted">'+esc(tpl.desc)+'</span><div style="margin-top:8px">'+pctBar(tpl.p,tpl.c,tpl.f)+"</div>";}
     return;
   }
 }
