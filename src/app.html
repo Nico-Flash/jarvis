@@ -145,6 +145,9 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
 .seg button{border:0;background:none;padding:9px 4px;border-radius:6px;font-weight:600;font-size:13px;color:var(--muted)}
 .seg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.tmf{position:relative;display:block}
+.tmf input{color:var(--fg);width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 38px 10px 12px;font-family:var(--f-data);font-size:16px}
+.tmf span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
 .list{display:grid;gap:8px}
 .item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:4px 1fr auto;gap:12px;align-items:start;min-width:0}
 .item .bar{align-self:stretch;border-radius:3px;background:var(--muted)}
@@ -818,13 +821,13 @@ function addForm(kind,tpl){
   if(kind==="choose"){openSheet(head("Añadir","var(--fg)")+'<div class="choice">'+[["runs","Run","var(--run)","Carrera o rodaje","run"],["hybrid","Híbrido","var(--hyb)","HYROX, estaciones, WOD","hybrid"],["gym","Gym","var(--gym)","Fuerza en sala","gym"],["meals","Comida","var(--nut)","Desayuno, comida, cena…","food"]].filter(x=>secOn(x[4])).map(([k,l,c,d])=>'<button type="button" data-add="'+k+'"><i style="background:'+c+'"></i><b>'+l+'</b><span class="small muted">'+d+"</span></button>").join("")+"</div>");return;}
   if(kind==="runs"){
     openSheet(head("Nueva carrera","var(--run)")+fld("f_date","Fecha y hora",inp("f_date","datetime-local",'value="'+nowS+'" required'))+
-      '<div class="grid2">'+fld("f_dist","Distancia (km)",inp("f_dist","number",'step="0.01" min="0" inputmode="decimal" placeholder="8.0" required'))+fld("f_time","Tiempo (mm:ss o h:mm:ss)",inp("f_time","text",'inputmode="numeric" placeholder="41:20" required'))+"</div>"+
+      '<div>'+fld("f_dist","Distancia (km)",inp("f_dist","number",'step="0.01" min="0" inputmode="decimal" placeholder="8.0" required'))+"</div>"+'<div class="field"><label>Tiempo</label><div class="grid3 tm">'+'<label class="tmf"><input id="f_h" name="f_h" type="number" min="0" max="23" inputmode="numeric" placeholder="0" aria-label="Horas"><span>h</span></label><label class="tmf"><input id="f_m" name="f_m" type="number" min="0" max="59" inputmode="numeric" placeholder="40" aria-label="Minutos"><span>min</span></label><label class="tmf"><input id="f_s" name="f_s" type="number" min="0" max="59" inputmode="numeric" placeholder="46" aria-label="Segundos"><span>s</span></label></div></div>'+"<div>"+"</div>"+
       '<div class="grid2">'+fld("f_type","Tipo",sel("f_type",["Rodaje","Series","Tempo","Tirada larga","Carrera comprometida","Competición"],"Rodaje"))+fld("f_rpe","Esfuerzo (RPE 1–10)",inp("f_rpe","number",'min="1" max="10" inputmode="numeric"'))+"</div>"+
       fld("f_notes","Notas",'<textarea id="f_notes" name="f_notes" placeholder="Sensaciones, ruta, clima…"></textarea>')+'<p class="small muted" id="f_pace" style="margin:0">Ritmo: —</p>'+foot,
-      f=>{const dist=+f.f_dist.value,time=parseDur(f.f_time.value);if(!f.f_date.value||!(dist>0)||!(time>0))return invalid(f,"Pon la distancia y el tiempo, por ejemplo 8 y 41:20.");
+      f=>{const dist=+f.f_dist.value,time=(+f.f_h.value||0)*3600+(+f.f_m.value||0)*60+(+f.f_s.value||0);if(!f.f_date.value||!(dist>0)||!(time>0))return invalid(f,"Pon la distancia y el tiempo, por ejemplo 8 km y 40 min 46 s.");
         commit("runs",{id:uid(),date:f.f_date.value,dist,time,type:f.f_type.value,rpe:f.f_rpe.value,notes:f.f_notes.value.trim()});});
-    const upd=()=>{const f=$("form",sheetEl);const d=+f.f_dist.value,t=parseDur(f.f_time.value);$("#f_pace").textContent="Ritmo: "+(d>0&&t>0?fmtPace(t/d):"—");};
-    $("#f_dist").addEventListener("input",upd);$("#f_time").addEventListener("input",upd);return;
+    const upd=()=>{const f=$("form",sheetEl);const d=+f.f_dist.value,t=(+f.f_h.value||0)*3600+(+f.f_m.value||0)*60+(+f.f_s.value||0);$("#f_pace").textContent="Ritmo: "+(d>0&&t>0?fmtPace(t/d):"—");};
+    ["f_dist","f_h","f_m","f_s"].forEach(id=>$("#"+id).addEventListener("input",upd));return;
   }
   if(kind==="hybrid"){
     openSheet(head("Sesión híbrida","var(--hyb)")+fld("f_date","Fecha y hora",inp("f_date","datetime-local",'value="'+nowS+'" required'))+
