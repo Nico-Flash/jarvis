@@ -8,7 +8,7 @@ head='''<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E1116">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,26 +25,28 @@ tail='''
 open(os.path.join(out,"index.html"),"w",encoding="utf-8").write(head+app+tail)
 json.dump({"name":"JARVIS","short_name":"JARVIS","description":"Entrenamiento de running, HYROX, fuerza y nutrición",
   "lang":"es","start_url":"./","scope":"./","display":"standalone","orientation":"portrait",
-  "background_color":"#0E1116","theme_color":"#0E1116",
+  "background_color":"#000000","theme_color":"#000000",
   "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},
            {"src":"icon-512-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},
   open(os.path.join(out,"manifest.webmanifest"),"w"),indent=2)
-open(os.path.join(out,"sw.js"),"w").write('''const C="jarvis-v1";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
+import hashlib
+ver=hashlib.sha1((head+app).encode()).hexdigest()[:8]
+open(os.path.join(out,"sw.js"),"w").write('''const C="jarvis-'''+ver+'''";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting();});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim();});
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;
   e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();if(new URL(e.request.url).origin===location.origin)caches.open(C).then(c=>c.put(e.request,cp));return r;}).catch(()=>caches.match(e.request).then(r=>r||caches.match("index.html"))));});
 ''')
 def icon(size,name,safe=1.0):
-    im=Image.new("RGB",(size,size),"#0E1116");d=ImageDraw.Draw(im)
+    im=Image.new("RGB",(size,size),"#000000");d=ImageDraw.Draw(im)
     s=size*safe;o=(size-s)/2
     # anillo de progreso ámbar
     w=max(2,int(s*0.07));m=o+s*0.16
-    d.arc([m,m,size-m,size-m],start=-90,end=200,fill="#F2A93B",width=w)
-    d.arc([m,m,size-m,size-m],start=200,end=270,fill="#2A3240",width=w)
+    d.arc([m,m,size-m,size-m],start=-90,end=200,fill="#D7FF3A",width=w)
+    d.arc([m,m,size-m,size-m],start=200,end=270,fill="#262626",width=w)
     try:f=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",int(s*0.42))
     except Exception:f=ImageFont.load_default()
-    d.text((size/2,size/2),"J",font=f,fill="#E8ECF2",anchor="mm")
+    d.text((size/2,size/2),"J",font=f,fill="#F5F5F5",anchor="mm")
     im.save(os.path.join(out,name))
 icon(192,"icon-192.png");icon(512,"icon-512.png");icon(512,"icon-512-maskable.png",0.78);icon(180,"apple-touch-icon.png")
 print("ok")
