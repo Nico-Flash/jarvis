@@ -149,6 +149,16 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .pe textarea{grid-column:1/-1;resize:vertical;font-size:13px}
 .pe button,.re button{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2)}
 .pe+.pe{border-top:1px solid var(--line);padding-top:8px}
+.card{background:var(--surface);border:1px solid #2E2E2E;border-radius:var(--r);overflow:hidden;min-width:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surface-2);border-bottom:1px solid #2E2E2E;border-left:3px solid var(--cc,var(--accent))}
+.card-h svg{width:18px;height:18px;color:var(--cc,var(--accent));flex:none}
+.card-h h3{margin:0;color:var(--fg);font-size:13px;letter-spacing:.1em}
+.card-b{padding:16px;min-width:0}
+.home{gap:22px}
+.home .stat{background:var(--surface-2)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
+.seg button{border:0;background:none;padding:9px 4px;border-radius:6px;font-weight:600;font-size:13px;color:var(--muted)}
+.seg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
 .list{display:grid;gap:8px}
 .item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:4px 1fr auto;gap:12px;align-items:start;min-width:0}
 .item .bar{align-self:stretch;border-radius:3px;background:var(--muted)}
@@ -486,20 +496,20 @@ function heroHTML(rd,days,ph,seg,on){
    '<div class="count num">'+(days<0?"Hecho":days)+(days>=0?"<small>"+(days===1?"día":"días")+"</small>":"")+'</div><p class="muted">'+ph+'</p>'+
    '<div class="track" aria-hidden="true">'+Array.from({length:seg},(_,i)=>"<i"+(i<on?' class="on"':"")+"></i>").join("")+"</div></div>";
 }
+function card(title,icon,color,body,extra){return '<div class="card"><div class="card-h" style="--cc:'+color+'">'+(icon?ico(icon):"")+'<h3>'+title+"</h3>"+(extra||"")+'</div><div class="card-b">'+body+"</div></div>";}
 function vHome(){
   const {rd,days}=raceInfo();const ws=weekStart(now());const w=weekSummary(ws);const t=dayTotals(dayKey(now()));
   const ph=days<0?"Carrera completada. Toca recuperar y fijar el próximo objetivo.":days<=6?"Fase de descarga. Llegar fresco es más importante que entrenar más.":days<=14?"Última semana de carga específica.":"Construyendo base.";
   const seg=16,on=days<0?seg:Math.max(0,Math.min(seg,seg-Math.round(days/ (28/seg))));
-  const byDay={};myPlan().filter(x=>x.sec!=="nut").forEach(x=>{(byDay[x.date]=byDay[x.date]||[]).push(x.title);});const plan=Object.keys(byDay).sort().map(d=>[d,byDay[d].join(" + ")]);
-  const today=dayKey(now());
-  const showPlan=S.settings.raceDate==="2026-12-13"&&days>=0;
-  return '<section class="view">'+
+  const st=[];if(secOn("run"))st.push(stat("Kilómetros",num(w.km,1),"km"));st.push(stat("Sesiones",w.runs+w.hyb+w.gym));st.push(stat("Tiempo activo",Math.round(w.min),"min"));
+  if(secOn("food"))st.push(stat("Proteína hoy",Math.round(t.p),"/ "+S.settings.protein+" g"));else if(secOn("gym"))st.push(stat("Volumen gym",num(w.vol),"kg"));
+  return '<section class="view home">'+
   heroHTML(rd,days,ph,seg,on)+
-  '<div><h3>Esta semana</h3><div class="stats">'+stat("Kilómetros",num(w.km,1),"km")+stat("Sesiones",w.runs+w.hyb+w.gym)+stat("Tiempo activo",Math.round(w.min),"min")+stat("Proteína hoy",Math.round(t.p),"/ "+S.settings.protein+" g")+"</div></div>"+
-  '<div class="panel"><h3>Consejos de JARVIS</h3><ul class="tips">'+tips().map(([c,x])=>'<li class="'+c+'">'+esc(x)+"</li>").join("")+"</ul></div>"+
+  card("Esta semana","chart","var(--accent)",'<div class="stats">'+st.join("")+"</div>")+
+  card("Consejos de JARVIS","hybrid","var(--accent)",'<ul class="tips">'+tips().map(([c,x])=>'<li class="'+c+'">'+esc(x)+"</li>").join("")+"</ul>")+
   homeWeek()+
-  '<div class="addbar"><button class="btn" data-add="choose">'+ico("plus")+"Añadir registro</button></div>"+
-  '<div><h3>Últimos registros</h3>'+recentHTML()+"</div></section>";
+  '<button class="btn block" data-add="choose">'+ico("plus")+"Añadir registro</button>"+
+  card("Últimos registros","cal","var(--accent)",recentHTML())+"</section>";
 }
 
 function homeWeek(){
@@ -510,8 +520,8 @@ function homeWeek(){
     h+='<li class="'+(k===today?"today":k<today?"past":"")+'"><span class="d">'+DIA[d.getDay()]+" "+d.getDate()+'</span><div class="hi">'+
      (it.length?it.map(x=>'<button class="hp" '+(go[x.sec]?'data-go="'+go[x.sec]+'"':"disabled")+'><i style="background:'+col[x.sec]+'"></i>'+esc(x.title)+(S.done[planId(x)]?' <span class="ok">✓</span>':"")+"</button>").join(""):'<span class="muted small">Libre</span>')+"</div></li>";}
     return h+"</ul>";};
-  return '<div class="panel"><div class="spread"><h3 style="margin:0">Entreno de la semana</h3><span class="small muted">Toca para ver el detalle</span></div>'+wk(ws)+
-   '<details class="nextwk"><summary>Semana siguiente · '+fmtShort(nx)+" – "+fmtShort(addDays(nx,6))+"</summary>"+wk(nx)+"</details></div>";
+  return '<div class="card"><div class="card-h" style="--cc:var(--accent)">'+ico("cal")+'<h3>Entreno de la semana</h3><span class="small muted" style="margin-left:auto">Toca para ver el detalle</span></div><div class="card-b">'+wk(ws)+
+   '<details class="nextwk"><summary>Semana siguiente · '+fmtShort(nx)+" – "+fmtShort(addDays(nx,6))+"</summary>"+wk(nx)+"</details></div></div>";
 }
 function recentHTML(){
   const all=[...S.runs.map(e=>["runs",e]),...S.hybrid.map(e=>["hybrid",e]),...S.gym.map(e=>["gym",e]),...S.meals.map(e=>["meals",e])].sort((a,b)=>b[1].date.localeCompare(a[1].date)).slice(0,5);
@@ -634,22 +644,34 @@ function svgPace(runs){
   return '<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Ritmo por carrera">'+g+'<path d="'+area+'" fill="var(--run)" opacity=".12"/><path d="'+line+'" fill="none" stroke="var(--run)" stroke-width="2" stroke-linejoin="round"/>'+
    pts.map((q,i)=>'<circle cx="'+x(i)+'" cy="'+y(q.p)+'" r="'+(i===li?4:2.2)+'" fill="var(--run)"/>').join("")+lab+"</svg>";
 }
+let chartPer="semana";try{chartPer=localStorage.getItem(KEY+".per")||"semana";}catch(e){}
+function periodBuckets(per){
+  const n=now(),today=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  if(per==="dia")return Array.from({length:14},(_,i)=>{const a=addDays(today,i-13);return{a,b:addDays(a,1),l:String(a.getDate()),days:1};});
+  if(per==="mes")return Array.from({length:12},(_,i)=>{const a=new Date(n.getFullYear(),n.getMonth()-11+i,1),b=new Date(a.getFullYear(),a.getMonth()+1,1);return{a,b,l:MES[a.getMonth()],days:Math.round((b-a)/864e5)};});
+  if(per==="ano"){const all=[...S.runs,...S.hybrid,...S.gym,...S.meals].map(e=>+e.date.slice(0,4));const y0=Math.min(n.getFullYear()-2,...all);
+    return Array.from({length:n.getFullYear()-y0+1},(_,i)=>{const a=new Date(y0+i,0,1),b=new Date(y0+i+1,0,1);return{a,b,l:String(y0+i),days:365};});}
+  const ws=weekStart(n);return Array.from({length:16},(_,i)=>{const a=addDays(ws,-7*(15-i));return{a,b:addDays(a,7),l:fmtShort(a),days:7};});
+}
+function sumRange(a,b){const r=inRange(S.runs,a,b),h=inRange(S.hybrid,a,b),g=inRange(S.gym,a,b),m=inRange(S.meals,a,b);
+  const pd={};m.forEach(x=>{const k=x.date.slice(0,10);pd[k]=(pd[k]||0)+(+x.p||0);});const dv=Object.values(pd);
+  return{km:r.reduce((t,e)=>t+ +e.dist,0),runs:r.length,hyb:h.length,gym:g.length,prot:dv.length?dv.reduce((t,v)=>t+v,0)/dv.length:0};}
 function vCharts(){
-  const ws=weekStart(now());const N=16;const weeks=Array.from({length:N},(_,i)=>addDays(ws,-7*(N-1-i)));
-  const sums=weeks.map(weekSummary);const labels=weeks.map(fmtShort);
-  const kmChart=svgBars([{color:"var(--run)",values:sums.map(s=>+s.km.toFixed(1))}],labels,{every:3,label:"Kilómetros por semana"});
-  const sesChart=svgBars([{color:"var(--run)",values:sums.map(s=>s.runs)},{color:"var(--hyb)",values:sums.map(s=>s.hyb)},{color:"var(--gym)",values:sums.map(s=>s.gym)}],labels,{every:3,int:true,label:"Sesiones por semana"});
+  const P={dia:["Días","día","14 días","Media diaria","Días activos",2],semana:["Semanas","semana","16 semanas","Media semanal","Semanas activas",3],mes:["Meses","mes","12 meses","Media mensual","Meses activos",2],ano:["Años","año","por años","Media anual","Años activos",1]};
+  const per=P[chartPer]?chartPer:"semana",cfg=P[per];const bk=periodBuckets(per);const sums=bk.map(x=>sumRange(x.a,x.b));const labels=bk.map(x=>x.l);
+  const ser=[];if(secOn("run"))ser.push({color:"var(--run)",values:sums.map(s=>s.runs)});if(secOn("hybrid"))ser.push({color:"var(--hyb)",values:sums.map(s=>s.hyb)});if(secOn("gym"))ser.push({color:"var(--gym)",values:sums.map(s=>s.gym)});
+  const kmChart=svgBars([{color:"var(--run)",values:sums.map(s=>+s.km.toFixed(1))}],labels,{every:cfg[5],label:"Kilómetros por "+cfg[1]});
+  const sesChart=svgBars(ser,labels,{every:cfg[5],int:true,label:"Sesiones por "+cfg[1]});
+  const protChart=svgBars([{color:"var(--nut)",values:sums.map(s=>Math.round(s.prot))}],labels,{every:cfg[5],target:S.settings.protein,label:"Proteína media diaria"});
   const runs=S.runs.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-20);
-  const days=Array.from({length:14},(_,i)=>addDays(new Date(now().getFullYear(),now().getMonth(),now().getDate()),i-13));
-  const prot=days.map(d=>dayTotals(dayKey(d)).p);
-  const protChart=svgBars([{color:"var(--nut)",values:prot}],days.map(d=>String(d.getDate())),{every:2,target:S.settings.protein,label:"Proteína diaria"});
-  const totKm=sums.reduce((t,s)=>t+s.km,0);const activeW=sums.filter(s=>s.runs+s.hyb+s.gym>0).length;
-  return '<section class="view"><h2>Gráficas</h2>'+
-  '<div class="stats">'+stat("Km 16 semanas",num(totKm,1),"km")+stat("Media semanal",num(totKm/N,1),"km")+stat("Semanas activas",activeW+"/"+N)+stat("Sesiones",sums.reduce((t,s)=>t+s.runs+s.hyb+s.gym,0))+"</div>"+
-  '<div class="panel"><h3>Kilómetros por semana</h3>'+kmChart+"</div>"+
-  '<div class="panel"><h3>Sesiones por semana</h3>'+sesChart+'<div class="legend"><span><i style="background:var(--run)"></i>Run</span><span><i style="background:var(--hyb)"></i>Híbrido</span><span><i style="background:var(--gym)"></i>Gym</span></div></div>'+
-  '<div class="panel"><h3>Ritmo de tus últimas '+runs.length+' carreras</h3>'+(runs.length>1?svgPace(runs)+'<p class="small muted" style="margin:8px 0 0">Más arriba es más rápido.</p>':'<div class="empty">Necesitas al menos dos carreras.</div>')+"</div>"+
-  '<div class="panel"><h3>Proteína diaria · 14 días</h3>'+(prot.some(v=>v>0)?protChart+'<div class="legend"><span><i style="background:var(--nut)"></i>Proteína (g)</span><span>- - Objetivo '+S.settings.protein+' g</span></div>':'<div class="empty">Registra comidas con su proteína para ver esta gráfica.</div>')+"</div></section>";
+  const totKm=sums.reduce((t,s)=>t+s.km,0),act=sums.filter(s=>s.runs+s.hyb+s.gym>0).length,ses=sums.reduce((t,s)=>t+s.runs+s.hyb+s.gym,0);
+  const seg='<div class="seg" role="tablist">'+Object.keys(P).map(k=>'<button role="tab" data-per="'+k+'" aria-selected="'+(k===per)+'">'+P[k][0]+"</button>").join("")+"</div>";
+  const st=[];if(secOn("run")){st.push(stat("Km "+cfg[2],num(totKm,1),"km"));st.push(stat(cfg[3],num(totKm/bk.length,1),"km"));}st.push(stat(cfg[4],act+"/"+bk.length));st.push(stat("Sesiones",ses));
+  return '<section class="view"><h2>Gráficas</h2>'+seg+'<div class="stats">'+st.join("")+"</div>"+
+  (secOn("run")?card("Kilómetros por "+cfg[1],"run","var(--run)",kmChart):"")+
+  (ser.length?card("Sesiones por "+cfg[1],"chart","var(--accent)",sesChart+'<div class="legend">'+(secOn("run")?'<span><i style="background:var(--run)"></i>Run</span>':"")+(secOn("hybrid")?'<span><i style="background:var(--hyb)"></i>Híbrido</span>':"")+(secOn("gym")?'<span><i style="background:var(--gym)"></i>Gym</span>':"")+"</div>"):"")+
+  (secOn("run")?card("Ritmo · últimas "+runs.length+" carreras","run","var(--run)",runs.length>1?svgPace(runs)+'<p class="small muted" style="margin:8px 0 0">Más arriba es más rápido.</p>':'<div class="empty">Necesitas al menos dos carreras.</div>'):"")+
+  (secOn("food")?card("Proteína media diaria por "+cfg[1],"food","var(--nut)",sums.some(s=>s.prot>0)?protChart+'<div class="legend"><span><i style="background:var(--nut)"></i>Proteína (g/día)</span><span>- - Objetivo '+S.settings.protein+' g</span></div>':'<div class="empty">Registra comidas con su proteína para ver esta gráfica.</div>'):"")+"</section>";
 }
 
 /* ---------- estimador de comidas (base de alimentos aproximada) ---------- */
@@ -926,6 +948,7 @@ document.addEventListener("click",e=>{
   const a=e.target.closest("[data-add]");if(a){addForm(a.dataset.add);return;}
   const fc=e.target.closest("[data-cat]");if(fc){foodCat=fc.dataset.cat;render();return;}
   const fd=e.target.closest("[data-food]");if(fd){addForm("meals",FOODS[+fd.dataset.food]);return;}
+  const pr=e.target.closest("[data-per]");if(pr){chartPer=pr.dataset.per;try{localStorage.setItem(KEY+".per",chartPer);}catch(_){}render();return;}
   const pl=e.target.closest("[data-plan]");if(pl){planEditor(pl.dataset.plan);return;}
   const rn=e.target.closest("[data-rtnew]");if(rn){routineEditor(null);return;}
   const re=e.target.closest("[data-rtedit]");if(re){routineEditor(+re.dataset.rtedit);return;}
