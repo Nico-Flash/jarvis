@@ -267,6 +267,7 @@ const I={
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+ edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
  left:'<path d="M15 18l-6-6 6-6"/>', right:'<path d="M9 18l6-6-6-6"/>'
 };
@@ -464,7 +465,9 @@ function weekBlock(sec){
 
 /* ---------- navegación ---------- */
 const VIEWS=[["home","Inicio","home","var(--accent)"],["run","Run","run","var(--run)"],["hybrid","Híbrido","hybrid","var(--hyb)"],["gym","Gym","gym","var(--gym)"],["food","Nutrición","food","var(--nut)"],["charts","Gráficas","chart","var(--accent)"]];
-let view="home",foodDay=dayKey(now());
+let view="home",foodDay=dayKey(now()),today0=dayKey(now());
+function checkDay(){const t=dayKey(now());if(t!==today0){if(foodDay===today0||foodDay<t)foodDay=t;today0=t;if(!sheetEl)render();}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDay();});addEventListener("pageshow",checkDay);addEventListener("focus",checkDay);setInterval(checkDay,60000);
 function go(v){view=v;try{localStorage.setItem(KEY+".view",v);}catch(e){}render();window.scrollTo(0,0);}
 try{const v=localStorage.getItem(KEY+".view");if(v&&VIEWS.some(x=>x[0]===v))view=v;}catch(e){}
 function renderTabs(){const vs=VIEWS.filter(([k])=>k==="home"||k==="charts"||secOn(k));document.querySelector("nav.tabs .in").style.gridTemplateColumns="repeat("+vs.length+",minmax(0,1fr))";$("#tabs").innerHTML=vs.map(([k,l,i,c])=>'<button data-go="'+k+'" style="--c:'+c+'"'+(k===view?' aria-current="page"':"")+">"+ico(i)+"<span>"+l+"</span></button>").join("");}
@@ -478,6 +481,7 @@ function itemHTML(kind,e){
   else{cls="meal";t=esc(e.meal)+(e.kcal?" · "+num(e.kcal)+" kcal":"");m=fmtHM(d)+(e.desc?" · "+esc(e.desc):"")+((e.p||e.c||e.f)?"<br>P "+(+e.p||0)+" g · C "+(+e.c||0)+" g · G "+(+e.f||0)+" g"+((q=>q?" · "+q.p+"/"+q.c+"/"+q.f+" %":"")(macroPct(+e.p||0,+e.c||0,+e.f||0))):"");}
   return '<div class="item '+cls+'"><div class="bar"></div><div style="min-width:0"><div class="t">'+t+(e.src?'<span class="tag">'+esc(e.src)+"</span>":"")+'</div><div class="m">'+m+'</div></div>'+
    '<div class="acts"><a class="mini" href="'+esc(calFor(kind,e))+'" target="_blank" rel="noopener" aria-label="Añadir a Google Calendar">'+ico("cal")+'</a>'+
+   (kind==="meals"?'<button class="mini" data-editmeal="'+esc(e.id)+'" aria-label="Editar comida">'+ico("edit")+"</button>":"")+
    '<button class="mini danger" data-del="'+kind+":"+esc(e.id)+'" aria-label="Borrar">'+ico("trash")+"</button></div></div>";
 }
 function listHTML(kind,arr,emptyMsg,limit){
@@ -1082,8 +1086,9 @@ function addForm(kind,tpl){
   }
   if(kind==="meals"){
     const h=now().getHours();const guess=h<11?"Desayuno":h<13?"Media mañana":h<17?"Comida":h<20?"Merienda":"Cena";
-    const dv=foodDay===dayKey(now())?nowS:foodDay+"T"+pad(h)+":"+pad(now().getMinutes());
-    openSheet(head("Nueva comida","var(--nut)")+'<div class="grid2">'+fld("f_meal","Comida",sel("f_meal",["Desayuno","Media mañana","Comida","Merienda","Cena","Pre-entreno","Post-entreno","Snack"],guess))+fld("f_date","Fecha y hora",inp("f_date","datetime-local",'value="'+dv+'" required'))+"</div>"+
+    const editId=tpl&&tpl.edit?tpl.id:null;
+    const dv=editId?tpl.date:foodDay===dayKey(now())?nowS:foodDay+"T"+pad(h)+":"+pad(now().getMinutes());
+    openSheet(head(editId?"Editar comida":"Nueva comida","var(--nut)")+'<div class="grid2">'+fld("f_meal","Comida",sel("f_meal",["Desayuno","Media mañana","Comida","Merienda","Cena","Pre-entreno","Post-entreno","Snack"],guess))+fld("f_date","Fecha y hora",inp("f_date","datetime-local",'value="'+dv+'" required'))+"</div>"+
       fld("f_desc","Nombre del plato (opcional)",inp("f_desc","text",'placeholder="Pollo con huevos"'))+
       '<div class="field"><label>Ingredientes</label><div id="ings" class="ings">'+ingRow()+ingRow()+'</div><button type="button" class="btn ghost" id="addIng">'+ico("plus")+'Añadir ingrediente</button></div>'+
       '<datalist id="fdlist">'+allFoods().map(x=>'<option value="'+esc(x.n)+'">').join("")+'</datalist>'+
@@ -1092,7 +1097,7 @@ function addForm(kind,tpl){
       f=>{const r=calcIngs();const list=r.rows.filter(x=>x.name).map(x=>x.name+(x.q?" "+x.q+" "+(x.u==="ud"?(x.q==1?"ud":"uds"):"g"):""));
         const desc=f.f_desc.value.trim()||list.join(", ");
         if(!f.f_date.value||(!desc&&!f.f_kcal.value))return invalid(f,"Añade al menos un ingrediente o las calorías.");
-        commit("meals",{id:uid(),date:f.f_date.value,meal:f.f_meal.value,desc:desc+(f.f_desc.value.trim()&&list.length?" ("+list.join(", ")+")":""),ing:r.rows.filter(x=>x.name),kcal:f.f_kcal.value,p:f.f_p.value,c:f.f_c.value,f:f.f_f.value});foodDay=f.f_date.value.slice(0,10);render();});
+        commit("meals",{id:editId||uid(),name:f.f_desc.value.trim(),date:f.f_date.value,meal:f.f_meal.value,desc:desc+(f.f_desc.value.trim()&&list.length?" ("+list.join(", ")+")":""),ing:r.rows.filter(x=>x.name),kcal:f.f_kcal.value,p:f.f_p.value,c:f.f_c.value,f:f.f_f.value});foodDay=f.f_date.value.slice(0,10);render();});
     const ings=$("#ings");
     ings.addEventListener("input",e=>{const row=e.target.closest("[data-ing]");if(row&&e.target.classList.contains("ing-n"))autoUnit(row);calcIngs();});
     ings.addEventListener("change",()=>calcIngs());
@@ -1100,14 +1105,14 @@ function addForm(kind,tpl){
     $("#addIng").addEventListener("click",()=>{ings.insertAdjacentHTML("beforeend",ingRow());ings.lastElementChild.querySelector(".ing-n").focus();});
     ["f_kcal","f_p","f_c","f_f"].forEach(id=>$("#"+id).addEventListener("input",()=>{$("#f_kcal").dataset.manual="1";}));
     calcIngs();
-    if(tpl&&tpl.ing){$("#f_meal").value=tpl.meal;const rows=ings.querySelectorAll("[data-ing]");tpl.ing.forEach((x,i)=>{if(!rows[i])ings.insertAdjacentHTML("beforeend",ingRow());const r=ings.querySelectorAll("[data-ing]")[i];r.querySelector(".ing-n").value=x.name;r.querySelector(".ing-q").value=x.q;r.querySelector(".ing-u").value=x.u||"g";});calcIngs();return;}
-    if(tpl){$("#f_meal").value=tpl.meal;$("#f_desc").value=tpl.name;$("#f_kcal").value=tpl.kcal;$("#f_kcal").dataset.manual="1";$("#f_p").value=tpl.p;$("#f_c").value=tpl.c;$("#f_f").value=tpl.f;
-      $("#est").innerHTML='<span class="small muted">'+esc(tpl.desc)+'</span><div style="margin-top:8px">'+pctBar(tpl.p,tpl.c,tpl.f)+"</div>";}
+    if(tpl&&tpl.ing&&tpl.ing.length){$("#f_meal").value=tpl.meal;if(editId)$("#f_desc").value=tpl.name||"";const rows=ings.querySelectorAll("[data-ing]");tpl.ing.forEach((x,i)=>{if(!rows[i])ings.insertAdjacentHTML("beforeend",ingRow());const r=ings.querySelectorAll("[data-ing]")[i];r.querySelector(".ing-n").value=x.name;r.querySelector(".ing-q").value=x.q;r.querySelector(".ing-u").value=x.u||"g";});calcIngs();return;}
+    if(tpl){$("#f_meal").value=tpl.meal;$("#f_desc").value=tpl.name||(editId?tpl.desc||"":"");$("#f_kcal").value=tpl.kcal;$("#f_kcal").dataset.manual="1";$("#f_p").value=tpl.p;$("#f_c").value=tpl.c;$("#f_f").value=tpl.f;
+      $("#est").innerHTML='<span class="small muted">'+(editId?"Añade ingredientes para recalcular, o cambia los números a mano.":esc(tpl.desc))+'</span><div style="margin-top:8px">'+pctBar(tpl.p,tpl.c,tpl.f)+"</div>";}
     return;
   }
 }
 function invalid(f,msg){let p=$(".err",f);if(!p){p=document.createElement("p");p.className="err small";p.style.cssText="margin:0;color:var(--danger)";f.insertBefore(p,f.lastElementChild);}p.textContent=msg;}
-function commit(kind,e){S[kind].push(e);save();closeSheet();render();
+function commit(kind,e){const ix=S[kind].findIndex(x=>x.id===e.id);if(ix>=0)S[kind][ix]=e;else S[kind].push(e);save();closeSheet();render();
   toast("Guardado",'<a href="'+esc(calFor(kind,e))+'" target="_blank" rel="noopener">Añadir a Calendar</a>');}
 let tt;function toast(msg,extra){let t=$(".toast");if(t)t.remove();t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.innerHTML="<span>"+esc(msg)+"</span>"+(extra||"");document.body.appendChild(t);clearTimeout(tt);tt=setTimeout(()=>t.remove(),6000);}
 
@@ -1166,6 +1171,7 @@ document.addEventListener("click",e=>{
   const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return;}
   const a=e.target.closest("[data-add]");if(a){addForm(a.dataset.add);return;}
   const fc=e.target.closest("[data-cat]");if(fc){foodCat=fc.dataset.cat;render();return;}
+  const em=e.target.closest("[data-editmeal]");if(em){const m=S.meals.find(x=>x.id===em.dataset.editmeal);if(m)addForm("meals",Object.assign({},m,{edit:true}));return;}
   const cn=e.target.closest("[data-cfnew]");if(cn){foodEditor("",()=>render());return;}
   const ce=e.target.closest("[data-cfedit]");if(ce){foodEditor("",()=>render(),+ce.dataset.cfedit);return;}
   const rc=e.target.closest("[data-rec]");if(rc){addRecommended((window.__recs||[])[+rc.dataset.rec]);return;}
