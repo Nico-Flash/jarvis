@@ -112,7 +112,7 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .rt li{display:flex;justify-content:space-between;gap:10px}
 .rt li .num{color:var(--muted);font-size:13px;white-space:nowrap}
 .hw{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
-.hw li{display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
+.hw li{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
 .hw li:last-child{border-bottom:0}
 .hw .d{font-family:var(--f-data);font-size:12px;color:var(--muted);padding-top:4px}
 .hw li.today .d{color:var(--accent);font-weight:700}
@@ -173,6 +173,8 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .offr:empty{display:none}
 .offr button{display:grid;gap:2px;text-align:left;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--fg)}
 .offr b{font-size:14px}.offr span{font-size:12px;color:var(--muted)}
+.de-btn{padding:5px 7px}
+.pe .de-mv{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--fg)}
 .list{display:grid;gap:8px}
 .item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:4px 1fr auto;gap:12px;align-items:start;min-width:0}
 .item .bar{align-self:stretch;border-radius:3px;background:var(--muted)}
@@ -323,7 +325,7 @@ S.settings=Object.assign({},DEFAULT.settings,S.settings||{});
 ["runs","hybrid","gym","meals"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});
 const OWNER=()=>!!(S.profile&&S.profile.owner);
 const PW=()=>(S.profile&&+S.profile.weight)||75;
-const myPlan=()=>(OWNER()?PLAN:[]).concat(expandWeekly()).filter(x=>x.sec==="rest"||secOn(x.sec));
+const myPlan=()=>applyEdits(basePlan()).filter(x=>x.sec==="rest"||secOn(x.sec));
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 /* ---------- Google Calendar ---------- */
@@ -530,15 +532,62 @@ function vHome(){
   card("Últimos registros","cal","var(--accent)",recentHTML())+"</section>";
 }
 
+/* ---------- editar el plan día a día y reajuste automático ---------- */
+if(!S.planEdits||typeof S.planEdits!=="object")S.planEdits={};
+function basePlan(){return (OWNER()?PLAN:[]).concat(expandWeekly());}
+function applyEdits(arr){const ed=S.planEdits||{};const keep=arr.filter(x=>x.sec==="nut"||!ed[x.date]);Object.keys(ed).forEach(d=>ed[d].forEach(x=>keep.push(Object.assign({},x,{date:d}))));return keep;}
+const isKey=x=>x&&x.sec!=="rest"&&x.sec!=="nut"&&(x.sec==="hybrid"||/series|tempo|simulaci|competici|comprometida|hyrox|fartlek|intens/i.test(x.title));
+const itemsOn=d=>myPlan().filter(x=>x.date===d&&x.sec!=="nut");
+const dayHasKey=d=>itemsOn(d).some(isKey);
+const dayTraining=d=>itemsOn(d).filter(x=>x.sec!=="rest");
+function setDay(d,items){if(!S.planEdits)S.planEdits={};S.planEdits[d]=items.map(x=>({sec:x.sec,title:x.title,detail:x.detail||"",note:x.note||""}));}
+const fmtD=k=>{const d=parseDT(k);return DIA[d.getDay()]+" "+d.getDate();};
+function restAndAdjust(D){
+  const removed=dayTraining(D);const msgs=[];
+  setDay(D,[{sec:"rest",title:"Descanso",detail:"Descanso que has elegido tú.",note:"Cambiado por ti"}]);
+  const raceLim=S.settings.raceDate?dayKey(addDays(parseDT(S.settings.raceDate),-3)):null;
+  removed.forEach(r=>{
+    let placed=null;
+    for(let i=1;i<=6;i++){const c=dayKey(addDays(parseDT(D),i));if(raceLim&&c>raceLim)break;if(S.settings.raceDate&&c>=S.settings.raceDate)break;
+      if(dayTraining(c).length)continue;
+      if(isKey(r)){const pv=dayKey(addDays(parseDT(c),-1)),nx=dayKey(addDays(parseDT(c),1));if(dayHasKey(pv)||dayHasKey(nx))continue;}
+      placed=c;break;}
+    if(placed){setDay(placed,[Object.assign({},r,{note:"Movido desde el "+fmtD(D)})]);msgs.push(["good","«"+r.title+"» pasa al "+fmtD(placed)+"."]);}
+    else if(isKey(r))msgs.push(["warn","«"+r.title+"» se quita: no hay hueco sin juntar dos sesiones duras"+(raceLim?" ni sin tocar los días de descarga antes de la carrera":"")+". "+(nk=>nk?"Tu próxima sesión clave es «"+nk.title+"» el "+fmtD(nk.date)+": hazla tal cual, ya cubre ese trabajo.":"Retoma el plan con normalidad.")(myPlan().filter(x=>x.date>D&&isKey(x)).sort((a,b)=>a.date.localeCompare(b.date))[0])]);
+    else msgs.push(["","«"+r.title+"» se quita esta semana. Es una sesión suave y no compensa recolocarla."]);
+  });
+  if(!removed.length)msgs.push(["","Ese día ya era de descanso."]);
+  save();return msgs;
+}
+function dayEditor(D){
+  const its=itemsOn(D).filter(x=>x.sec!=="rest");const d=parseDT(D);
+  const opts=Array.from({length:10},(_,i)=>dayKey(addDays(d,i-2))).filter(k=>k!==D);
+  const row=(x,i)=>'<div class="pe" data-de="'+i+'"><select class="de-s" aria-label="Apartado">'+[["run","Run"],["hybrid","Híbrido"],["gym","Gym"]].filter(([k])=>secOn(k)).map(([k,l])=>'<option value="'+k+'"'+(x.sec===k?" selected":"")+">"+l+"</option>").join("")+'</select><input class="pe-t" value="'+esc(x.title)+'" placeholder="Sesión" aria-label="Sesión"><button type="button" data-rmde aria-label="Quitar">×</button><textarea class="pe-x" rows="2" aria-label="Detalle">'+esc(x.detail||"")+'</textarea><label class="small muted" style="grid-column:1/-1;display:flex;gap:8px;align-items:center">Mover a <select class="de-mv" style="flex:1"><option value="">— Se queda este día —</option>'+opts.map(k=>'<option value="'+k+'">'+fmtD(k)+"</option>").join("")+"</select></label></div>";
+  openSheet(head(fmtDate(d),"var(--accent)")+
+   '<button type="button" class="btn block" id="de_rest">Descansar este día y reajustar el plan</button>'+
+   '<p class="small muted" style="margin:-4px 0 0">JARVIS recoloca lo que te saltes en el siguiente día libre sin juntar dos sesiones duras'+(S.settings.raceDate?" ni tocar los 3 días antes de la carrera":"")+".</p>"+
+   '<h3 style="margin:8px 0 0">O cámbialo a mano</h3><div id="des" class="ings">'+(its.length?its.map(row).join(""):'<div class="empty">Día libre. Añade una sesión si quieres.</div>')+'</div>'+
+   '<button type="button" class="btn ghost" id="de_add">'+ico("plus")+"Añadir sesión</button>"+
+   (S.planEdits[D]?'<button type="button" class="mini" id="de_reset" style="justify-self:start">Volver al plan original de este día</button>':"")+foot,
+   f=>{const rows=[...f.querySelectorAll("[data-de]")].map(r=>({sec:r.querySelector(".de-s").value,title:r.querySelector(".pe-t").value.trim(),detail:r.querySelector(".pe-x").value.trim(),mv:r.querySelector(".de-mv").value})).filter(x=>x.title);
+     const stay=rows.filter(x=>!x.mv);setDay(D,stay.length?stay:[{sec:"rest",title:"Descanso",detail:"",note:"Cambiado por ti"}]);
+     rows.filter(x=>x.mv).forEach(x=>{const t=dayTraining(x.mv);setDay(x.mv,t.concat([Object.assign({},x,{note:"Movido desde el "+fmtD(D)})]));});
+     save();closeSheet();render();toast("Plan actualizado");});
+  $("#de_rest").addEventListener("click",()=>{const msgs=restAndAdjust(D);closeSheet();render();
+    openSheet(head("Plan reajustado","var(--accent)")+'<ul class="tips">'+msgs.map(([c,x])=>'<li class="'+c+'">'+esc(x)+"</li>").join("")+'</ul><p class="small muted" style="margin:0">Puedes deshacerlo tocando el día y "Volver al plan original".</p><button type="button" class="btn" data-close>Entendido</button>');});
+  $("#de_add").addEventListener("click",()=>{const c=$("#des");const e=c.querySelector(".empty");if(e)e.remove();c.insertAdjacentHTML("beforeend",row({sec:secOn("run")?"run":"gym",title:"",detail:""},c.children.length));c.lastElementChild.querySelector(".pe-t").focus();});
+  $("#des").addEventListener("click",e=>{const b=e.target.closest("[data-rmde]");if(b)b.closest("[data-de]").remove();});
+  const rs=$("#de_reset");if(rs)rs.addEventListener("click",()=>{delete S.planEdits[D];save();closeSheet();render();toast("Día restaurado");});
+}
 function homeWeek(){
   const ws=weekStart(now()),nx=addDays(ws,7);const today=dayKey(now());
   const col={run:"var(--run)",hybrid:"var(--hyb)",gym:"var(--gym)",rest:"var(--muted)"};
   const go={run:"run",hybrid:"hybrid",gym:"gym",rest:""};
   const wk=st=>{let h='<ul class="hw">';for(let i=0;i<7;i++){const d=addDays(st,i),k=dayKey(d);const it=myPlan().filter(x=>x.date===k&&x.sec!=="nut");
     h+='<li class="'+(k===today?"today":k<today?"past":"")+'"><span class="d">'+DIA[d.getDay()]+" "+d.getDate()+'</span><div class="hi">'+
-     (it.length?it.map(x=>'<button class="hp" '+(go[x.sec]?'data-go="'+go[x.sec]+'"':"disabled")+'><i style="background:'+col[x.sec]+'"></i>'+esc(x.title)+(S.done[planId(x)]?' <span class="ok">✓</span>':"")+"</button>").join(""):'<span class="muted small">Libre</span>')+"</div></li>";}
+     (it.length?it.map(x=>'<button class="hp" '+(go[x.sec]?'data-go="'+go[x.sec]+'"':"disabled")+'><i style="background:'+col[x.sec]+'"></i>'+esc(x.title)+(x.note?' <span class="tag">'+esc(x.note)+"</span>":"")+(S.done[planId(x)]?' <span class="ok">✓</span>':"")+"</button>").join(""):'<span class="muted small">Libre</span>')+"</div>"+(k>=today?'<button class="mini de-btn" data-dayedit="'+k+'" aria-label="Editar '+DIA[d.getDay()]+" "+d.getDate()+'">'+ico("edit")+"</button>":"")+"</li>";}
     return h+"</ul>";};
-  return '<div class="card"><div class="card-h" style="--cc:var(--accent)">'+ico("cal")+'<h3>Entreno de la semana</h3><span class="small muted" style="margin-left:auto">Toca para ver el detalle</span></div><div class="card-b">'+wk(ws)+
+  return '<div class="card"><div class="card-h" style="--cc:var(--accent)">'+ico("cal")+'<h3>Entreno de la semana</h3><span class="small muted" style="margin-left:auto">✏️ para cambiar un día</span></div><div class="card-b">'+wk(ws)+
    '<details class="nextwk"><summary>Semana siguiente · '+fmtShort(nx)+" – "+fmtShort(addDays(nx,6))+"</summary>"+wk(nx)+"</details></div></div>";
 }
 function recentHTML(){
@@ -1185,6 +1234,7 @@ document.addEventListener("click",e=>{
   const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return;}
   const a=e.target.closest("[data-add]");if(a){addForm(a.dataset.add);return;}
   const fc=e.target.closest("[data-cat]");if(fc){foodCat=fc.dataset.cat;render();return;}
+  const de=e.target.closest("[data-dayedit]");if(de){dayEditor(de.dataset.dayedit);return;}
   const em=e.target.closest("[data-editmeal]");if(em){const m=S.meals.find(x=>x.id===em.dataset.editmeal);if(m)addForm("meals",Object.assign({},m,{edit:true}));return;}
   const cn=e.target.closest("[data-cfnew]");if(cn){foodEditor("",()=>render());return;}
   const ce=e.target.closest("[data-cfedit]");if(ce){foodEditor("",()=>render(),+ce.dataset.cfedit);return;}
