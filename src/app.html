@@ -103,6 +103,23 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .hw .d{font-family:var(--f-data);font-size:12px;color:var(--muted);padding-top:4px}
 .hw li.today .d{color:var(--accent);font-weight:700}
 .hw li.past{opacity:.55}
+.wt{display:grid;gap:12px}
+.wt-big{font-family:var(--f-display);font-style:italic;font-size:44px;font-weight:700;line-height:1}
+.wt-big small{font-family:var(--f-body);font-style:normal;font-size:15px;color:var(--muted);font-weight:500}
+.wt-g{display:flex;flex-wrap:wrap;gap:5px}
+.wt-g i{width:14px;height:20px;border-radius:2px 2px 5px 5px;border:1.5px solid var(--line)}
+.wt-g i.on{background:var(--run);border-color:var(--run)}
+.wt-bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}.wt-bar .fg{height:100%;background:var(--run)}
+.wt-b{display:flex;gap:8px}.wt-b .btn{flex:1;padding:12px 8px;font-size:13px}.wt-b .mini{width:44px;font-size:20px;justify-content:center}
+.sp{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sp li{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center}
+.sp li b,.sp-o b{display:block}.sp li span,.sp-o span{display:block}
+.sp .chk{width:34px;height:34px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--on-accent);font-weight:700}
+.sp .chk.on{background:var(--gym);border-color:var(--gym)}
+.sp-ed{display:grid;gap:8px}
+.sp-o{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.sp-o input{width:20px;height:20px;margin-top:2px;accent-color:var(--gym)}
+.sp-o span.small:last-child{margin-top:4px}
 .hi{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .hp{background:none;border:0;padding:3px 0;display:flex;align-items:center;gap:8px;text-align:left;font-size:14px;color:var(--fg)}
 .hp i{width:8px;height:8px;border-radius:50%;flex:none}
@@ -268,6 +285,8 @@ const I={
  food:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-3 4-3 7h3v11"/>',
  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
+ drop:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+ pill:'<path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -528,19 +547,32 @@ const dayHasKey=d=>itemsOn(d).some(isKey);
 const dayTraining=d=>itemsOn(d).filter(x=>x.sec!=="rest");
 function setDay(d,items){if(!S.planEdits)S.planEdits={};S.planEdits[d]=items.map(x=>({sec:x.sec,title:x.title,detail:x.detail||"",note:x.note||""}));}
 const fmtD=k=>{const d=parseDT(k);return DIA[d.getDay()]+" "+d.getDate();};
+function easyVersion(r){
+  if(r.sec==="hybrid")return{sec:"hybrid",title:"Híbrido suave (técnica)",detail:"30–40' cómodos: técnica de estaciones (wall balls, remo, SkiErg, sled) sin buscar fatiga. Es el cambio por tu descanso."};
+  if(r.sec==="run")return{sec:"run",title:"Rodaje suave",detail:"30–40' en Z2, ritmo de conversación. Es el cambio por tu descanso."};
+  return r;}
 function restAndAdjust(D){
   const removed=dayTraining(D);const msgs=[];
   setDay(D,[{sec:"rest",title:"Descanso",detail:"Descanso que has elegido tú.",note:"Cambiado por ti"}]);
   const raceLim=S.settings.raceDate?dayKey(addDays(parseDT(S.settings.raceDate),-3)):null;
-  removed.forEach(r=>{
-    let placed=null;
-    for(let i=1;i<=6;i++){const c=dayKey(addDays(parseDT(D),i));if(raceLim&&c>raceLim)break;if(S.settings.raceDate&&c>=S.settings.raceDate)break;
-      if(dayTraining(c).length)continue;
-      if(isKey(r)){const pv=dayKey(addDays(parseDT(c),-1)),nx=dayKey(addDays(parseDT(c),1));if(dayHasKey(pv)||dayHasKey(nx))continue;}
-      placed=c;break;}
-    if(placed){setDay(placed,[Object.assign({},r,{note:"Movido desde el "+fmtD(D)})]);msgs.push(["good","«"+r.title+"» pasa al "+fmtD(placed)+"."]);}
-    else if(isKey(r))msgs.push(["warn","«"+r.title+"» se quita: no hay hueco sin juntar dos sesiones duras"+(raceLim?" ni sin tocar los días de descarga antes de la carrera":"")+". "+(nk=>nk?"Tu próxima sesión clave es «"+nk.title+"» el "+fmtD(nk.date)+": hazla tal cual, ya cubre ese trabajo.":"Retoma el plan con normalidad.")(myPlan().filter(x=>x.date>D&&isKey(x)).sort((a,b)=>a.date.localeCompare(b.date))[0])]);
-    else msgs.push(["","«"+r.title+"» se quita esta semana. Es una sesión suave y no compensa recolocarla."]);
+  const ok=c=>!(raceLim&&c>raceLim)&&!(S.settings.raceDate&&c>=S.settings.raceDate);
+  const hardNb=c=>dayHasKey(dayKey(addDays(parseDT(c),-1)))||dayHasKey(dayKey(addDays(parseDT(c),1)));
+  // días libres de la misma semana (hasta el domingo) y, si no hay, los 6 siguientes
+  const free=()=>{const out=[];const ws=weekStart(parseDT(D));const end=dayKey(addDays(ws,6));
+    for(let i=1;i<=6;i++){const c=dayKey(addDays(parseDT(D),i));if(!ok(c))break;if(!dayTraining(c).length)out.push({c,same:c<=end});}return out;};
+  removed.forEach((r,idx)=>{
+    const fr=free();let placed=null,soft=false;
+    const pool=fr.some(x=>x.same)?fr.filter(x=>x.same):fr;
+    if(pool.length){
+      placed=pool[0].c;soft=isKey(r)&&hardNb(placed);}
+    if(placed){
+      const it=soft?easyVersion(r):r;
+      setDay(placed,[Object.assign({},it,{note:"Cambio por tu descanso del "+fmtD(D)})]);
+      if(soft){const nk=[-1,1].map(o=>dayKey(addDays(parseDT(placed),o))).map(k=>itemsOn(k).find(isKey)).find(Boolean);
+        msgs.push(["good","El "+fmtD(placed)+" deja de ser descanso y haces «"+it.title+"». Va en versión suave para no juntar dos sesiones duras"+(nk?" con «"+nk.title+"» del "+fmtD(nk.date):"")+". Así sigues con un solo día de descanso."]);}
+      else msgs.push(["good","«"+r.title+"» pasa al "+fmtD(placed)+", que era tu descanso. Así sigues con un solo día de descanso."]);}
+    else if(isKey(r))msgs.push(["warn","«"+r.title+"» se quita: no queda ningún día libre"+(raceLim?" antes de los 3 días de descarga de la carrera":"")+". "+(nk=>nk?"Tu próxima sesión clave es «"+nk.title+"» el "+fmtD(nk.date)+": hazla tal cual.":"Retoma el plan con normalidad.")(myPlan().filter(x=>x.date>D&&isKey(x)).sort((a,b)=>a.date.localeCompare(b.date))[0])]);
+    else msgs.push(["","«"+r.title+"» se quita esta semana: no queda ningún día libre y es una sesión suave."]);
   });
   if(!removed.length)msgs.push(["","Ese día ya era de descanso."]);
   save();return msgs;
@@ -551,7 +583,7 @@ function dayEditor(D){
   const row=(x,i)=>'<div class="pe" data-de="'+i+'"><select class="de-s" aria-label="Apartado">'+[["run","Run"],["hybrid","Híbrido"],["gym","Gym"]].filter(([k])=>secOn(k)).map(([k,l])=>'<option value="'+k+'"'+(x.sec===k?" selected":"")+">"+l+"</option>").join("")+'</select><input class="pe-t" value="'+esc(x.title)+'" placeholder="Sesión" aria-label="Sesión"><button type="button" data-rmde aria-label="Quitar">×</button><textarea class="pe-x" rows="2" aria-label="Detalle">'+esc(x.detail||"")+'</textarea><label class="small muted" style="grid-column:1/-1;display:flex;gap:8px;align-items:center">Mover a <select class="de-mv" style="flex:1"><option value="">— Se queda este día —</option>'+opts.map(k=>'<option value="'+k+'">'+fmtD(k)+"</option>").join("")+"</select></label></div>";
   openSheet(head(fmtDate(d),"var(--accent)")+
    '<button type="button" class="btn block" id="de_rest">Descansar este día y reajustar el plan</button>'+
-   '<p class="small muted" style="margin:-4px 0 0">JARVIS recoloca lo que te saltes en el siguiente día libre sin juntar dos sesiones duras'+(S.settings.raceDate?" ni tocar los 3 días antes de la carrera":"")+".</p>"+
+   '<p class="small muted" style="margin:-4px 0 0">JARVIS cambia el descanso: lo que te saltes pasa a tu próximo día libre de la semana (en versión suave si queda pegado a una sesión dura)'+(S.settings.raceDate?" ni tocar los 3 días antes de la carrera":"")+".</p>"+
    '<h3 style="margin:8px 0 0">O cámbialo a mano</h3><div id="des" class="ings">'+(its.length?its.map(row).join(""):'<div class="empty">Día libre. Añade una sesión si quieres.</div>')+'</div>'+
    '<button type="button" class="btn ghost" id="de_add">'+ico("plus")+"Añadir sesión</button>"+
    (S.planEdits[D]?'<button type="button" class="mini" id="de_reset" style="justify-self:start">Volver al plan original de este día</button>':"")+foot,
@@ -718,12 +750,71 @@ function nutTipsHTML(){
   ].map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></div>";
 }
 function meter(label,val,goal,unit){const p=goal?Math.min(100,val/goal*100):0;return '<div class="meter"><div class="spread"><span>'+label+'</span><span class="num">'+num(val)+" / "+num(goal)+" "+unit+'</span></div><div class="bg"><div class="fg'+(val>goal*1.05?" over":"")+'" style="width:'+p+'%"></div></div></div>';}
+
+/* ---------- hidratación y suplementos ---------- */
+if(!S.water||typeof S.water!=="object")S.water={};
+if(!S.suppLog||typeof S.suppLog!=="object")S.suppLog={};
+const SUPPS=[
+ {n:"Creatina monohidrato",dose:"5 g al día",info:"3–5 g al día, todos los días (también los de descanso), a cualquier hora; con una comida va bien. No hace falta fase de carga. Puede subir 1–2 kg en la báscula las primeras semanas: es agua dentro del músculo, no retención bajo la piel ni grasa. Bebe tu objetivo de agua."},
+ {n:"Proteína whey",dose:"25–35 g por toma",info:"Solo si no llegas a tu proteína con comida. Cuenta como comida en el registro."},
+ {n:"Cafeína",dose:"3 mg/kg antes de entrenar",info:"30–60' antes de sesiones clave o de la carrera. Pruébala antes en un entreno, nunca por primera vez el día de la competición. Evítala por la tarde-noche si te quita sueño."},
+ {n:"Vitamina D",dose:"1.000–2.000 UI al día",info:"Útil en invierno o si tomas poco el sol. Mejor con una comida con grasa."},
+ {n:"Omega-3",dose:"1–2 g EPA+DHA al día",info:"Si comes poco pescado azul (menos de 2 veces por semana)."},
+ {n:"Electrolitos",dose:"En sesiones largas o con mucho sudor",info:"300–600 mg de sodio por litro en entrenos de más de 60–75' o con mucho calor. El resto de días no hacen falta."},
+ {n:"Magnesio",dose:"200–400 mg por la noche",info:"Si te faltan frutos secos, legumbre y verdura de hoja. Puede ayudar al descanso."}];
+if(!Array.isArray(S.supps))S.supps=[Object.assign({},SUPPS[0])];
+function waterGoal(d){
+  const base=Math.round(PW()*.035*10)/10;const tr=dayTraining(d);
+  const extra=tr.reduce((a,x)=>a+(x.sec==="gym"?.4:isKey(x)?.75:.5),0);
+  return{base,extra:Math.round(extra*10)/10,total:Math.round((base+extra)*10)/10};}
+function waterHTML(){
+  const d=foodDay,g=waterGoal(d),ml=+S.water[d]||0,l=ml/1000;
+  const p=Math.min(100,l/g.total*100);
+  const isToday=d===dayKey(now());let tip;
+  if(l>=g.total)tip=["good","Objetivo de agua cumplido. No hace falta beber mucho más: pasarse de golpe tampoco ayuda."];
+  else if(isToday){const h=now().getHours()+now().getMinutes()/60;const exp=Math.min(1,Math.max(0,(h-8)/13));
+    tip=l<g.total*exp-.5?["warn","Vas por detrás: deberías llevar unos "+(Math.round(g.total*exp*10)/10).toString().replace(".",",")+" L a esta hora. Un vaso grande ahora y otro con la próxima comida."]:["","Vas a buen ritmo. Reparte el agua durante el día en vez de beber mucho de golpe."];}
+  const glasses=Math.ceil(g.total/.25);const done=Math.floor(ml/250);
+  const body='<div class="wt"><div class="wt-big num">'+l.toFixed(2).replace(".",",")+' <small>/ '+g.total.toString().replace(".",",")+' L</small></div>'+
+   '<div class="wt-g" aria-hidden="true">'+Array.from({length:glasses},(_,i)=>'<i class="'+(i<done?"on":"")+'"></i>').join("")+'</div>'+
+   '<div class="bg wt-bar"><div class="fg" style="width:'+p+'%"></div></div>'+
+   '<div class="row wt-b"><button class="mini" data-water="-250" aria-label="Quitar un vaso">−</button><button class="btn" data-water="250">+ Vaso · 250 ml</button><button class="btn ghost" data-water="500">+ 500 ml</button></div>'+
+   '<p class="small muted" style="margin:0">'+g.base.toString().replace(".",",")+" L base por tus "+PW()+" kg (35 ml/kg)"+(g.extra?" + "+g.extra.toString().replace(".",",")+" L por el entreno de "+(isToday?"hoy":"ese día"):", día sin entreno")+". Orientativo: la orina debería ser amarillo claro.</p>"+
+   (tip?'<ul class="tips"><li class="'+tip[0]+'">'+esc(tip[1])+"</li></ul>":"")+
+   '<details class="nextwk"><summary>Agua y retención de líquidos</summary><ul class="tips" style="margin-top:10px">'+[
+    "Beber poco no evita la retención, la empeora: el cuerpo guarda más agua cuando le falta. Bebe de forma constante.",
+    "La retención suele venir de cambios bruscos de sal, de días con muchos más hidratos de lo normal, de dormir poco y del estrés. Intenta que la sal sea parecida cada día (menos de 5 g) y no muy alta.",
+    "Fruta, verdura, legumbre, yogur y patata aportan potasio, que ayuda a equilibrar el sodio.",
+    "En entrenos largos o con mucho sudor, bebe 400–800 ml por hora y añade electrolitos. Pésate antes y después: cada kilo perdido son unos 1,2–1,5 L a reponer.",
+    "No bebas más de un litro por hora en reposo. Más agua de la que necesitas no da ningún beneficio."].map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details></div>";
+  return card("Hidratación","drop","var(--run)",body);
+}
+function suppHTML(){
+  const d=foodDay,log=S.suppLog[d]||{};
+  const streak=n=>{let c=0;for(let i=0;i<400;i++){const k=dayKey(addDays(parseDT(dayKey(now())),-i));if(S.suppLog[k]&&S.suppLog[k][n])c++;else if(i>0)break;}return c;};
+  const body=(S.supps.length?'<ul class="sp">'+S.supps.map((x,i)=>{const on=!!log[x.n];const st=streak(x.n);
+    return '<li><button class="chk'+(on?" on":"")+'" data-supp="'+i+'" aria-pressed="'+on+'" aria-label="Tomado: '+esc(x.n)+'">'+(on?"✓":"")+'</button><div style="min-width:0"><b>'+esc(x.n)+'</b><span class="small muted">'+esc(x.dose)+(st>1?" · "+st+" días seguidos":"")+'</span></div><button class="mini" data-suppinfo="'+i+'" aria-label="Info '+esc(x.n)+'">?</button></li>';}).join("")+"</ul>":'<div class="empty">No tienes suplementos. Añade los que tomes.</div>')+
+   '<button class="btn ghost block" data-suppadd style="margin-top:10px">'+ico("plus")+"Añadir o quitar suplementos</button>"+
+   '<p class="small muted" style="margin:10px 0 0">Los suplementos completan la dieta, no la sustituyen. Si tomas medicación o tienes algún problema de salud, consúltalo con tu médico.</p>';
+  return card("Suplementos","pill","var(--gym)",body);
+}
+function suppEditor(){
+  const mine=new Set(S.supps.map(x=>x.n));
+  openSheet(head("Suplementos","var(--gym)")+'<p class="small muted" style="margin:0">Marca los que tomas. Toca el nombre para ver cómo tomarlo.</p>'+
+   '<div class="sp-ed">'+SUPPS.map((x,i)=>'<label class="sp-o"><input type="checkbox" name="sp" value="'+i+'"'+(mine.has(x.n)?" checked":"")+'><div><b>'+esc(x.n)+'</b><span class="small muted">'+esc(x.dose)+'</span><span class="small">'+esc(x.info)+"</span></div></label>").join("")+
+   S.supps.filter(x=>!SUPPS.some(y=>y.n===x.n)).map(x=>'<label class="sp-o"><input type="checkbox" name="spc" value="'+esc(x.n)+'" checked><div><b>'+esc(x.n)+'</b><span class="small muted">'+esc(x.dose)+"</span></div></label>").join("")+"</div>"+
+   '<h3 style="margin:8px 0 0">Otro suplemento</h3><div class="grid2">'+fld("sp_n","Nombre",inp("sp_n","text",'placeholder="Ej.: beta-alanina"'))+fld("sp_d","Dosis",inp("sp_d","text",'placeholder="Ej.: 3 g al día"'))+"</div>"+foot,
+   f=>{const out=[];[...f.querySelectorAll('[name=sp]:checked')].forEach(c=>out.push(Object.assign({},SUPPS[+c.value])));
+     [...f.querySelectorAll('[name=spc]:checked')].forEach(c=>{const o=S.supps.find(x=>x.n===c.value);if(o)out.push(o);});
+     const n=f.sp_n.value.trim();if(n&&!out.some(x=>x.n===n))out.push({n,dose:f.sp_d.value.trim()||"",info:""});
+     S.supps=out;save();closeSheet();render();toast("Suplementos guardados");});
+}
 function vFood(){
   const d=parseDT(foodDay);const t=dayTotals(foodDay);const s=S.settings;
   return '<section class="view"><div class="spread"><h2 style="color:var(--nut)">Nutrición</h2><button class="btn" data-add="meals">'+ico("plus")+"Comida</button></div>"+
   '<div class="panel" style="display:grid;gap:14px"><div class="daynav"><button class="iconbtn" data-day="-1" aria-label="Día anterior">'+ico("left")+"</button><b>"+(foodDay===dayKey(now())?"Hoy, ":"")+fmtDate(d)+'</b><button class="iconbtn" data-day="1" aria-label="Día siguiente">'+ico("right")+"</button></div>"+
   meter("Calorías",t.kcal,s.kcal,"kcal")+meter("Proteína",t.p,s.protein,"g")+meter("Carbohidratos",t.c,s.carbs,"g")+meter("Grasas",t.f,s.fat,"g")+(t.kcal?'<div><div class="small muted" style="margin-bottom:6px">Reparto de calorías del día</div>'+pctBar(t.p,t.c,t.f)+"</div>":"")+
-  '<p class="small muted" style="margin:0">Objetivos orientativos para '+PW()+' kg. Cámbialos en Ajustes.</p></div>'+
+  '<p class="small muted" style="margin:0">Objetivos orientativos para '+PW()+' kg. Cámbialos en Ajustes.</p></div>'+waterHTML()+suppHTML()+
   "<div><h3>Comidas del día</h3>"+listHTML("meals",dayMeals(foodDay),"No hay comidas registradas este día.")+"</div>"+nutCoachHTML()+foodIdeasHTML()+myFoodsHTML()+nutTipsHTML()+weekBlock("nut")+"<div hidden>"+listHTML("meals",dayMeals(foodDay),"No hay comidas registradas este día.")+"</div></section>";
 }
 
@@ -1235,6 +1326,10 @@ document.addEventListener("click",e=>{
     if(!d.classList.contains("confirm")){d.classList.add("confirm");d.textContent="¿Borrar?";setTimeout(()=>{if(d.isConnected){d.classList.remove("confirm");d.innerHTML=ico("trash");}},3000);return;}
     const dd=d.dataset.del,ci=dd.indexOf(":"),k=dd.slice(0,ci),id=dd.slice(ci+1);S[k]=S[k].filter(x=>x.id!==id);save();render();toast("Borrado");return;}
   const dn=e.target.closest("[data-done]");if(dn){const id=dn.dataset.done;if(S.done[id])delete S.done[id];else S.done[id]=true;save();render();return;}
+  const wa=e.target.closest("[data-water]");if(wa){S.water[foodDay]=Math.max(0,(+S.water[foodDay]||0)+ +wa.dataset.water);save();render();return;}
+  const su=e.target.closest("[data-supp]");if(su){const x=S.supps[+su.dataset.supp];if(x){const l=S.suppLog[foodDay]||(S.suppLog[foodDay]={});if(l[x.n])delete l[x.n];else l[x.n]=true;save();render();}return;}
+  const si=e.target.closest("[data-suppinfo]");if(si){const x=S.supps[+si.dataset.suppinfo];const p=x&&(SUPPS.find(y=>y.n===x.n)||x);if(p)openSheet(head(esc(p.n),"var(--gym)")+'<p style="margin:0"><b>'+esc(p.dose||"")+'</b></p><p style="margin:0">'+esc(p.info||"Suplemento añadido por ti.")+'</p><button type="button" class="btn" data-close>Entendido</button>');return;}
+  if(e.target.closest("[data-suppadd]")){suppEditor();return;}
   const dy=e.target.closest("[data-day]");if(dy){foodDay=dayKey(addDays(parseDT(foodDay),+dy.dataset.day));foodCat=null;render();return;}
 });
 $("#btnSettings").addEventListener("click",settingsForm);
