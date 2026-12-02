@@ -94,7 +94,8 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .plan li.past{opacity:.5}
 
 .wk{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
-.wk li{display:grid;grid-template-columns:48px 1fr 32px;gap:10px;align-items:start}
+.wk li{display:grid;grid-template-columns:48px minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:auto;gap:8px;align-items:start}
+.wk .mini{padding:5px 7px}
 .wk li .d{font-family:var(--f-data);font-size:12px;color:var(--muted);padding-top:3px}
 .wk li.today .d{color:var(--accent);font-weight:700}
 .wk li b{display:block;font-size:15px}
@@ -117,6 +118,10 @@ h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .hw .d{font-family:var(--f-data);font-size:12px;color:var(--muted);padding-top:4px}
 .hw li.today .d{color:var(--accent);font-weight:700}
 .hw li.past{opacity:.55}
+.dopt{display:grid;gap:8px}
+.dopt button{display:grid;gap:3px;text-align:left;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--fg)}
+.dopt button b{font-size:15px}.dopt button span{font-size:12px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dopt button:active{border-color:var(--accent)}
 .wt{display:grid;gap:12px}
 .wt-big{font-family:var(--f-display);font-style:italic;font-size:44px;font-weight:700;line-height:1}
 .wt-big small{font-family:var(--f-body);font-style:normal;font-size:15px;color:var(--muted);font-weight:500}
@@ -485,9 +490,11 @@ const SECNAME={run:"Run",hybrid:"Híbrido",gym:"Gym",nut:"Nutrición",rest:"Desc
 if(!S.done||typeof S.done!=="object")S.done={"2026-11-30|gym|Día 3 · Tirón":true};
 const planId=x=>x.date+"|"+x.sec+"|"+x.title;
 function weekItems(sec,ws){const a=dayKey(ws),b=dayKey(addDays(ws,7));return myPlan().filter(x=>x.sec===sec&&x.date>=a&&x.date<b).sort((p,q)=>p.date.localeCompare(q.date));}
+const rtIdx=x=>x.rt!=null&&S.routine[x.rt]?+x.rt:S.routine.findIndex(r=>x.title.indexOf(r.name)===0);
 function weekList(items){const today=dayKey(now());
   return '<ul class="wk">'+items.map(x=>{const d=parseDT(x.date);const id=planId(x);const done=!!S.done[id];
     return '<li class="'+(x.date===today?"today ":"")+(done?"done":"")+'"><span class="d">'+DIA[d.getDay()]+" "+d.getDate()+'</span><div style="min-width:0"><b>'+esc(x.title)+'</b><span>'+esc(x.detail)+'</span></div>'+
+     (x.sec==="gym"&&rtIdx(x)>=0&&!done&&x.date>=today?'<button class="mini" data-tpl="'+rtIdx(x)+'" aria-label="Registrar esta sesión">'+ico("plus")+'</button>':"")+(x.sec!=="nut"&&x.date>=today?'<button class="mini" data-dayedit="'+x.date+'" aria-label="Cambiar este día">'+ico("edit")+"</button>":"")+
      (x.sec==="nut"?"":'<button class="chk" data-done="'+esc(id)+'" aria-pressed="'+done+'" aria-label="Marcar como hecho">'+(done?"✓":"")+"</button>")+"</li>";}).join("")+"</ul>";}
 function weekBlock(sec){
   const ws=weekStart(now()),nx=addDays(ws,7);const cur=weekItems(sec,ws),nxt=weekItems(sec,nx);
@@ -559,57 +566,55 @@ const isKey=x=>x&&x.sec!=="rest"&&x.sec!=="nut"&&(x.sec==="hybrid"||/series|temp
 const itemsOn=d=>myPlan().filter(x=>x.date===d&&x.sec!=="nut");
 const dayHasKey=d=>itemsOn(d).some(isKey);
 const dayTraining=d=>itemsOn(d).filter(x=>x.sec!=="rest");
-function setDay(d,items){if(!S.planEdits)S.planEdits={};S.planEdits[d]=items.map(x=>({sec:x.sec,title:x.title,detail:x.detail||"",note:x.note||""}));}
+function setDay(d,items){if(!S.planEdits)S.planEdits={};S.planEdits[d]=items.map(x=>{const o={sec:x.sec,title:x.title,detail:x.detail||"",note:x.note||""};if(x.rt!=null)o.rt=x.rt;return o;});}
 const fmtD=k=>{const d=parseDT(k);return DIA[d.getDay()]+" "+d.getDate();};
 function easyVersion(r){
   if(r.sec==="hybrid")return{sec:"hybrid",title:"Híbrido suave (técnica)",detail:"30–40' cómodos: técnica de estaciones (wall balls, remo, SkiErg, sled) sin buscar fatiga. Es el cambio por tu descanso."};
   if(r.sec==="run")return{sec:"run",title:"Rodaje suave",detail:"30–40' en Z2, ritmo de conversación. Es el cambio por tu descanso."};
   return r;}
-function restAndAdjust(D){
-  const removed=dayTraining(D);const msgs=[];
-  setDay(D,[{sec:"rest",title:"Descanso",detail:"Descanso que has elegido tú.",note:"Cambiado por ti"}]);
+// siguiente día libre de la semana para recolocar una sesión (sugerencia, no automático)
+function suggestSpot(D,r){
   const raceLim=S.settings.raceDate?dayKey(addDays(parseDT(S.settings.raceDate),-3)):null;
-  const ok=c=>!(raceLim&&c>raceLim)&&!(S.settings.raceDate&&c>=S.settings.raceDate);
+  const end=dayKey(addDays(weekStart(parseDT(D)),6));
   const hardNb=c=>dayHasKey(dayKey(addDays(parseDT(c),-1)))||dayHasKey(dayKey(addDays(parseDT(c),1)));
-  // días libres de la misma semana (hasta el domingo) y, si no hay, los 6 siguientes
-  const free=()=>{const out=[];const ws=weekStart(parseDT(D));const end=dayKey(addDays(ws,6));
-    for(let i=1;i<=6;i++){const c=dayKey(addDays(parseDT(D),i));if(!ok(c))break;if(!dayTraining(c).length)out.push({c,same:c<=end});}return out;};
-  removed.forEach((r,idx)=>{
-    const fr=free();let placed=null,soft=false;
-    const pool=fr.some(x=>x.same)?fr.filter(x=>x.same):fr;
-    if(pool.length){
-      placed=pool[0].c;soft=isKey(r)&&hardNb(placed);}
-    if(placed){
-      const it=soft?easyVersion(r):r;
-      setDay(placed,[Object.assign({},it,{note:"Cambio por tu descanso del "+fmtD(D)})]);
-      if(soft){const nk=[-1,1].map(o=>dayKey(addDays(parseDT(placed),o))).map(k=>itemsOn(k).find(isKey)).find(Boolean);
-        msgs.push(["good","El "+fmtD(placed)+" deja de ser descanso y haces «"+it.title+"». Va en versión suave para no juntar dos sesiones duras"+(nk?" con «"+nk.title+"» del "+fmtD(nk.date):"")+". Así sigues con un solo día de descanso."]);}
-      else msgs.push(["good","«"+r.title+"» pasa al "+fmtD(placed)+", que era tu descanso. Así sigues con un solo día de descanso."]);}
-    else if(isKey(r))msgs.push(["warn","«"+r.title+"» se quita: no queda ningún día libre"+(raceLim?" antes de los 3 días de descarga de la carrera":"")+". "+(nk=>nk?"Tu próxima sesión clave es «"+nk.title+"» el "+fmtD(nk.date)+": hazla tal cual.":"Retoma el plan con normalidad.")(myPlan().filter(x=>x.date>D&&isKey(x)).sort((a,b)=>a.date.localeCompare(b.date))[0])]);
-    else msgs.push(["","«"+r.title+"» se quita esta semana: no queda ningún día libre y es una sesión suave."]);
-  });
-  if(!removed.length)msgs.push(["","Ese día ya era de descanso."]);
-  save();return msgs;
-}
-function dayEditor(D){
-  const its=itemsOn(D).filter(x=>x.sec!=="rest");const d=parseDT(D);
-  const opts=Array.from({length:10},(_,i)=>dayKey(addDays(d,i-2))).filter(k=>k!==D);
-  const row=(x,i)=>'<div class="pe" data-de="'+i+'"><select class="de-s" aria-label="Apartado">'+[["run","Run"],["hybrid","Híbrido"],["gym","Gym"]].filter(([k])=>secOn(k)).map(([k,l])=>'<option value="'+k+'"'+(x.sec===k?" selected":"")+">"+l+"</option>").join("")+'</select><input class="pe-t" value="'+esc(x.title)+'" placeholder="Sesión" aria-label="Sesión"><button type="button" data-rmde aria-label="Quitar">×</button><textarea class="pe-x" rows="2" aria-label="Detalle">'+esc(x.detail||"")+'</textarea><label class="small muted" style="grid-column:1/-1;display:flex;gap:8px;align-items:center">Mover a <select class="de-mv" style="flex:1"><option value="">— Se queda este día —</option>'+opts.map(k=>'<option value="'+k+'">'+fmtD(k)+"</option>").join("")+"</select></label></div>";
+  for(let i=1;i<=6;i++){const c=dayKey(addDays(parseDT(D),i));if(c>end||(raceLim&&c>raceLim))break;
+    if(!dayTraining(c).length){const soft=isKey(r)&&hardNb(c);return{c,item:soft?easyVersion(r):r,soft};}}
+  return null;}
+const rtSum=r=>(r.ex||[]).map(x=>x[0]+" "+x[1]+"×"+x[2]).join(" · ");
+function dayOptions(sec){
+  const seen=new Set(),out=[];const add=x=>{if(!x.title||seen.has(x.title))return;seen.add(x.title);out.push(x);};
+  if(sec==="gym")S.routine.forEach((r,i)=>add({sec:"gym",title:r.name,detail:(r.pre?r.pre+" ":"")+rtSum(r),rt:i}));
+  if(sec==="run"){basePlan().filter(x=>x.sec==="run").forEach(add);
+    [["Rodaje suave 40'","30–45' en Z2, ritmo de conversación."],["Series 6×800 m","Calienta 10'. 6×800 m a ritmo 5K con 2' trotando. Enfría 10'."],["Tempo 20'","Calienta 10'. 20' a ritmo cómodo-duro. Enfría 10'."],["Tirada larga","60–75' suaves en Z2."]].forEach(([t,d])=>add({sec:"run",title:t,detail:d}));}
+  if(sec==="hybrid"){basePlan().filter(x=>x.sec==="hybrid"&&!/^hyrox$/i.test(x.title)).forEach(add);
+    [["Clase de híbrido","Apunta qué estaciones hiciste y cómo te sentiste."],["Híbrido suave (técnica)","30–40' cómodos: técnica de estaciones sin buscar fatiga."],["Simulación HYROX parcial","4×(1 km a ritmo de carrera + 1 estación) con 2' de pausa."]].forEach(([t,d])=>add({sec:"hybrid",title:t,detail:d}));}
+  if(sec==="rest")[["Descanso","Descanso total."],["Descanso activo","20' de movilidad de cadera, tobillo y espalda, o paseo."]].forEach(([t,d])=>add({sec:"rest",title:t,detail:d}));
+  return out.map(x=>({sec:x.sec,title:x.title,detail:x.detail||"",rt:x.rt}));}
+function dayEditor(D,secSel){
+  const d=parseDT(D);const cur=itemsOn(D);const tr=cur.filter(x=>x.sec!=="rest");
+  const secs=[["gym","Gym"],["run","Run"],["hybrid","Híbrido"]].filter(([k])=>secOn(k)).concat([["rest","Descanso"]]);
+  const sel=secSel||(tr[0]&&secOn(tr[0].sec)?tr[0].sec:secs[0][0]);
+  const opts=dayOptions(sel);window.__dopts=opts;
+  const nowTxt=cur.length?cur.map(x=>esc(x.title)).join(" + "):"Libre";
   openSheet(head(fmtDate(d),"var(--accent)")+
-   '<button type="button" class="btn block" id="de_rest">Descansar este día y reajustar el plan</button>'+
-   '<p class="small muted" style="margin:-4px 0 0">JARVIS cambia el descanso: lo que te saltes pasa a tu próximo día libre de la semana (en versión suave si queda pegado a una sesión dura)'+(S.settings.raceDate?" ni tocar los 3 días antes de la carrera":"")+".</p>"+
-   '<h3 style="margin:8px 0 0">O cámbialo a mano</h3><div id="des" class="ings">'+(its.length?its.map(row).join(""):'<div class="empty">Día libre. Añade una sesión si quieres.</div>')+'</div>'+
-   '<button type="button" class="btn ghost" id="de_add">'+ico("plus")+"Añadir sesión</button>"+
-   (S.planEdits[D]?'<button type="button" class="mini" id="de_reset" style="justify-self:start">Volver al plan original de este día</button>':"")+foot,
-   f=>{const rows=[...f.querySelectorAll("[data-de]")].map(r=>({sec:r.querySelector(".de-s").value,title:r.querySelector(".pe-t").value.trim(),detail:r.querySelector(".pe-x").value.trim(),mv:r.querySelector(".de-mv").value})).filter(x=>x.title);
-     const stay=rows.filter(x=>!x.mv);setDay(D,stay.length?stay:[{sec:"rest",title:"Descanso",detail:"",note:"Cambiado por ti"}]);
-     rows.filter(x=>x.mv).forEach(x=>{const t=dayTraining(x.mv);setDay(x.mv,t.concat([Object.assign({},x,{note:"Movido desde el "+fmtD(D)})]));});
-     save();closeSheet();render();toast("Plan actualizado");});
-  $("#de_rest").addEventListener("click",()=>{const msgs=restAndAdjust(D);closeSheet();render();
-    openSheet(head("Plan reajustado","var(--accent)")+'<ul class="tips">'+msgs.map(([c,x])=>'<li class="'+c+'">'+esc(x)+"</li>").join("")+'</ul><p class="small muted" style="margin:0">Puedes deshacerlo tocando el día y "Volver al plan original".</p><button type="button" class="btn" data-close>Entendido</button>');});
-  $("#de_add").addEventListener("click",()=>{const c=$("#des");const e=c.querySelector(".empty");if(e)e.remove();c.insertAdjacentHTML("beforeend",row({sec:secOn("run")?"run":"gym",title:"",detail:""},c.children.length));c.lastElementChild.querySelector(".pe-t").focus();});
-  $("#des").addEventListener("click",e=>{const b=e.target.closest("[data-rmde]");if(b)b.closest("[data-de]").remove();});
-  const rs=$("#de_reset");if(rs)rs.addEventListener("click",()=>{delete S.planEdits[D];save();closeSheet();render();toast("Día restaurado");});
+   '<p style="margin:0"><span class="muted small">Ahora:</span> <b>'+nowTxt+"</b></p>"+
+   '<h3 style="margin:6px 0 0">¿Qué quieres hacer este día?</h3>'+
+   '<div class="seg" style="grid-template-columns:repeat('+secs.length+',1fr)">'+secs.map(([k,l])=>'<button type="button" data-dsec="'+k+'" aria-selected="'+(k===sel)+'">'+l+"</button>").join("")+"</div>"+
+   (opts.length?'<div class="dopt">'+opts.map((x,i)=>'<button type="button" data-dpick="'+i+'"><b>'+esc(x.title)+'</b><span>'+esc(x.detail)+"</span></button>").join("")+"</div>"
+     :'<div class="empty">Aún no tienes sesiones de '+(sel==="gym"?"gym. Crea tu rutina en el apartado Gym.":SECNAME[sel]+".")+"</div>")+
+   (tr.length&&sel!=="rest"?'<label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="d_keep" style="width:20px;height:20px"> Sumarla a lo que ya tengo ese día (doble sesión)</label>':"")+
+   (S.planEdits[D]?'<button type="button" class="mini" id="de_reset" style="justify-self:start">Volver al plan original de este día</button>':""));
+  sheetEl.addEventListener("click",e=>{
+    const sb=e.target.closest("[data-dsec]");if(sb){dayEditor(D,sb.dataset.dsec);return;}
+    const pk=e.target.closest("[data-dpick]");if(pk){const x=window.__dopts[+pk.dataset.dpick];const keep=$("#d_keep")&&$("#d_keep").checked;
+      setDay(D,(keep?tr:[]).concat([Object.assign({},x,{note:"Cambiado por ti"})]));save();closeSheet();render();
+      toast(fmtD(D)+": "+x.title);
+      if(x.sec==="rest"&&tr.length){const r=tr[0];const sp=suggestSpot(D,r);
+        if(sp)openSheet(head("¿Lo recolocamos?","var(--accent)")+'<p style="margin:0">Te saltas «'+esc(r.title)+'». Tu próximo día libre es el <b>'+fmtD(sp.c)+"</b>"+(sp.soft?". Como queda pegado a una sesión dura, te propongo «"+esc(sp.item.title)+"».":".")+'</p><div class="row"><button type="button" class="btn ghost" data-close style="flex:1">No, solo descanso</button><button type="button" class="btn" id="sp_ok" style="flex:2">Sí, pásala al '+fmtD(sp.c)+"</button></div>"),
+          $("#sp_ok").addEventListener("click",()=>{setDay(sp.c,[Object.assign({},sp.item,{note:"Movido desde el "+fmtD(D)})]);save();closeSheet();render();toast("«"+sp.item.title+"» pasa al "+fmtD(sp.c));});}
+      return;}
+    if(e.target.closest("#de_reset")){delete S.planEdits[D];save();closeSheet();render();toast("Día restaurado");}
+  });
 }
 function homeWeek(){
   const ws=weekStart(now()),nx=addDays(ws,7);const today=dayKey(now());
