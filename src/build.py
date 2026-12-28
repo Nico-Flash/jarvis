@@ -34,8 +34,13 @@ ver=hashlib.sha1((head+app).encode()).hexdigest()[:8]
 open(os.path.join(out,"sw.js"),"w").write('''const C="jarvis-'''+ver+'''";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting();});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim();});
-self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;
-  e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();if(new URL(e.request.url).origin===location.origin)caches.open(C).then(c=>c.put(e.request,cp));return r;}).catch(()=>caches.match(e.request).then(r=>r||caches.match("index.html"))));});
+// Red primero para recibir las versiones nuevas; si en 2,5 s no responde (sótano del gym), usa la copia guardada
+self.addEventListener("fetch",e=>{const q=e.request;if(q.method!=="GET"||new URL(q.url).origin!==location.origin)return;
+  const local=()=>caches.match(q).then(r=>r||(q.mode==="navigate"?caches.match("index.html"):undefined));
+  const net=fetch(q).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(q,cp));}return r;});
+  const slow=new Promise(ok=>setTimeout(ok,2500)).then(local).then(r=>r||net);
+  e.waitUntil(net.catch(()=>{}));
+  e.respondWith(Promise.race([net,slow]).catch(()=>local().then(r=>r||Response.error())));});
 ''')
 def icon(size,name,safe=1.0):
     im=Image.new("RGB",(size,size),"#000000");d=ImageDraw.Draw(im)
