@@ -1543,6 +1543,12 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{if(e.target.id==="exsel"){chartEx=e.target.value;render();}});
 $("#btnSettings").addEventListener("click",settingsForm);
+// Arranque pedido por Nico: el 28 dic espalda y un rodaje; pierna y empuje pasa al sábado. Una sola vez y sin pisar cambios suyos
+if(OWNER()&&!S.start28){S.start28=true;const a="2026-12-28",b="2027-01-02",r=S.routine.find(x=>x.focus==="Tirón");
+  if(r&&!S.planEdits[a]&&!S.planEdits[b]&&!S.done[planId({...planOn(a)[0],date:a})]&&!dayLogs(b).length){const legs=planOn(a).find(x=>x.sec==="gym");
+    setDay(a,[{sec:"gym",title:r.name},{sec:"run",title:"Rodaje suave",detail:"25–30 min "+(paces()?"a "+paces().easy:"a ritmo de conversación")+", después de la espalda. Tienes que poder hablar."}]);
+    if(legs&&secOn("gym"))S.planEdits[b]=[{...clean(legs),opt:true}];}
+  save();}
 render();
 if(FIRST)onboarding();
 })();
