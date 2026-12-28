@@ -308,8 +308,6 @@ input[type=search]{-webkit-appearance:none;appearance:none}
 .sess p{margin:0;color:#B5B5B5;font-size:14px}.sess .res{color:var(--fg)}
 .sess-a{display:flex;gap:8px;margin-top:4px}.sess-a .btn{flex:1;padding:10px 8px}.sess-a .btn:not(.ghost){flex:1.6}
 .note{border:1px solid var(--accent);border-radius:var(--r);padding:14px;display:grid;gap:12px}.note p{margin:0;font-size:14px}.note .btn{flex:1}
-.hf{display:grid;gap:14px}.hf-r{display:flex;gap:12px;align-items:center}.hf-r .btn{flex:none;min-width:118px;padding:10px 12px}
-.hf-t{flex:1;min-width:0;display:grid;gap:4px;background:none;border:0;padding:0;text-align:left;font-size:14px;color:#B5B5B5}.hf-t b{color:var(--fg);font-size:16px}
 .bg{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}.fg{height:100%}
 .tog{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 14px;min-height:40px;font-size:14px}.tog[aria-pressed=true]{background:var(--nut);border-color:var(--nut);color:var(--on-accent);font-weight:600}
 .tips.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;font-size:14px}
@@ -360,6 +358,7 @@ section.view>*,.list>*,.sheet>*{min-width:0}
 .ing{grid-template-columns:44px minmax(0,1fr) 44px 74px 40px;gap:4px 6px;border-top:1px solid var(--line);padding-top:8px}.ing input,.ing select{padding:8px 4px}.ing .ing-n{grid-column:1/-2;border:0;background:none;padding-left:0;font-weight:600}.ing .ing-u{grid-column:span 2}.ing .ing-r{grid-column:1/-1;order:9;margin:0}.ing .ing-q{text-align:center}
 .live{grid-template-columns:minmax(0,1fr)}.toast{width:max-content}
 .hs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;position:relative}.hs label{flex:none}
+.stn{display:grid;gap:8px;font-size:14px}.stn>div{display:grid;grid-template-columns:140px minmax(0,1fr) 20px;gap:10px;align-items:center}.stn b{text-align:right}
 </style>
 
 <header class="top">
@@ -468,8 +467,7 @@ function tips(){
   if(secOn("run")&&avg>5&&cur.km>avg*1.4&&cur.km>12)out.push(["warn","Llevas "+num(cur.km,1)+" km esta semana, un "+Math.round((cur.km/avg-1)*100)+" % más que tu media de 4 semanas. Si notas las piernas cargadas, pide la versión suave en Cambiar."]);
   const l3=["runs","hybrid","gym"].flatMap(k=>S[k]).filter(e=>+e.rpe).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
   if(l3.length===3&&parseDT(l3[2].date)>addDays(n,-10)&&l3.reduce((a,e)=>a+ +e.rpe,0)/3>=8.5)out.push(["warn","Tus tres últimos entrenos han sido muy duros (esfuerzo medio de 8,5 o más). Haz el próximo en versión suave: Cambiar, Versión suave."]);
-  if(secOn("food")){const m=dayTotals(t),g=goalsOn(t);if(m.p>0&&n.getHours()>=18&&m.p<g.protein*.7)out.push(["warn","Te faltan "+Math.round(g.protein-m.p)+" g de proteína hoy. En Nutrición tienes una cena que los cubre."]);}
-  if(rd&&days>=0&&days<=2)out.push(["warn","Duerme bien, come hidratos y no estrenes nada el día de la carrera."]);
+  if(rd&&days>=0&&days<=2)out.push(["warn","Duerme bien y no estrenes nada el día de la carrera."]);
   const tr=dayTraining(shift(t,1));if(!out.length&&tr.length)out.push(["","Mañana toca "+names0(tr)+"."]);
   return out.slice(0,2);
 }
@@ -555,12 +553,12 @@ function phaseOf(k){
   const wi=Math.max(0,Math.round((ws-weekStart(parseDT(S.genFrom)))/wk));
   const name=w==null?"Mantenimiento":w<0?"Recuperación":w===0?"Semana de carrera":w===1?"Descarga":w<=3?"Específica":w<=7?"Construcción":"Base";
   const easy=w==null?wi%4===3:w>=4&&w%4===0;const c=w==null?wi%4:3-w%4;
-  const why={"Mantenimiento":"Un poco de todo para seguir mejorando sin acumular fatiga.","Recuperación":"Movimiento suave. No busques marcas esta semana.","Semana de carrera":"El trabajo está hecho. Llega con las piernas frescas.","Descarga":"Menos volumen y algo de ritmo, para llegar fresco.","Específica":"Lo más parecido a la carrera: simulaciones y ritmo de competición.","Construcción":"Correr cansado: kilómetros a ritmo de carrera pegados a las estaciones.","Base":"Fuerza, técnica de estaciones y kilómetros cómodos."}[name];
+  const why={"Mantenimiento":"Un poco de todo para seguir mejorando sin acumular fatiga.","Recuperación":"Movimiento suave. No busques marcas esta semana.","Semana de carrera":"El trabajo está hecho. Llega con las piernas frescas.","Descarga":"Menos volumen y algo de ritmo, para llegar fresco.","Específica":"Lo más parecido a la carrera: simulaciones y ritmo de competición.","Construcción":"Correr cansado: kilómetros a ritmo de carrera pegados a las estaciones.","Base":hyroxPlan()?"Más fuerza en las estaciones y más fondo corriendo.":"Fuerza, técnica de estaciones y kilómetros cómodos."}[name];
   return{w,name,easy,step:easy?0:Math.min(2,Math.max(0,c)),n:w==null?wi:96-w,why:easy?"Semana más ligera para asimilar lo de las anteriores.":why};
 }
 // Qué sesiones entran, por orden de importancia, según competición y objetivo físico
 const MIX={
-  hyrox:{recomp:["hyb","gymA","runQ","gymB","runE","runL"],rend:["hyb","runQ","gymA","runE","gymB","runL"],musc:["hyb","gymA","runQ","gymB","runE","gymC"],lose:["hyb","gymA","runQ","runE","gymB","runL"]},
+  hyrox:{recomp:["hyb","gymA","runQ","gymB","runE","runL"],rend:["hyb","gymA","runQ","runL","gymB","runE"],musc:["hyb","gymA","runQ","gymB","runE","gymC"],lose:["hyb","gymA","runQ","runE","gymB","runL"]},
   run:{recomp:["runQ","gymA","runL","gymB","runE","hyb"],rend:["runQ","runL","gymA","runE","gymB","hyb"],musc:["gymA","runQ","gymB","runL","gymC","runE"],lose:["runQ","runL","gymA","runE","gymB","hyb"]},
   none:{recomp:["gymA","runQ","gymB","hyb","runE","gymC"],rend:["hyb","runQ","gymA","runE","gymB","runL"],musc:["gymA","gymB","gymC","hyb","runE","runQ"],lose:["gymA","runE","hyb","gymB","runQ","runL"]}};
 const secOfType=t=>t==="hyb"?"hybrid":t.slice(0,3);
@@ -579,7 +577,18 @@ function layout(){
 const HALF=["500 m de SkiErg","25 m de sled push","25 m de sled pull","40 m de burpee broad jumps","500 m de remo","100 m de farmers carry","50 m de zancadas con saco","40 wall balls"];
 const FULL=["1000 m de SkiErg","50 m de sled push","50 m de sled pull","80 m de burpee broad jumps","1000 m de remo","200 m de farmers carry","100 m de zancadas con saco","100 wall balls"];
 const DEFEX={P:[["Sentadilla",4,"6-8"],["Peso muerto rumano",3,"8-10"],["Zancadas",3,"10-12"]],E:[["Press banca",4,"6-8"],["Press militar",3,"8-10"],["Fondos",3,"8-12"]],T:[["Dominadas",4,"5-8"],["Remo con barra",3,"8-10"],["Curl de bíceps",3,"10-12"]]};
+// Fuerza para HYROX: cada ejercicio prepara una o varias estaciones. Usa los nombres de tu rutina para conservar tu historial
+const mine=(re,def)=>{for(const r of S.routine)for(const x of r.ex)if(re.test(norm(x[0])))return x[0];return def;};
+const hyroxPlan=()=>!!S.settings.raceDate&&(S.settings.raceType||raceKind())==="hyrox"&&S.profile&&S.profile.goal==="rend";
+function hyroxGym(v,ph){
+  const heavy=ph.name==="Específica"?"3-5":ph.name==="Construcción"?"4-6":"6-8",cut=ph.w===1?2:ph.easy||(ph.w!=null&&ph.w<=3)?1:0;
+  const ex=v===1?[[mine(/^sentadilla(?! bulg)/,"Sentadilla"),4,heavy],["Zancadas con mancuernas",3,"20"],[mine(/dominada/,"Dominadas"),4,"5"],["Push press",3,"6-8"],["Farmers carry (metros)",3,"40"]]
+    :[["Peso muerto",4,heavy],[mine(/bulgara/,"Sentadilla búlgara"),3,"8-10"],[mine(/^remo/,"Remo con barra"),4,"8-10"],["Thruster con mancuernas",3,"12-15"],["Plancha (segundos)",3,"45"]];
+  return{title:v===1?"Fuerza HYROX: empuje":"Fuerza HYROX: tracción",ex:ex.map(x=>[x[0],Math.max(2,x[1]-cut),x[2]]),
+    detail:v===1?"Para sled push, lunges, wall balls y farmers.":"Para sled pull, remo, SkiErg y wall balls."};
+}
 function gymEx(which,ph){
+  if(which==="H1"||which==="H2")return hyroxGym(which==="H1"?1:2,ph);
   const by=f=>{const r=S.routine.find(x=>x.focus===f);return r?r.ex:null;};const P=by("Pierna"),E=by("Empuje"),T=by("Tirón");const pick=(a,ix)=>ix.map(i=>a[i]).filter(Boolean);
   let ex,title;
   if(S.routine.length&&(!P||!E||!T||which==="split")){const r=S.routine[(ph.n+(ph.slot||0))%S.routine.length];ex=r.ex;title=r.name;}
@@ -590,21 +599,22 @@ function gymEx(which,ph){
 }
 function genItem(t,ph,only){
   const p=paces(),s=ph.step,a=(k,alt)=>p?"a "+p[k]:alt,race=S.settings.raceDate?(S.settings.raceType||raceKind()):"none";
-  if(t.startsWith("gym")){const nG=weekTypes().filter(x=>x.startsWith("gym")).length;const g=gymEx(nG>=3?"split":t==="gymB"?"B":"A",{...ph,slot:"ABC".indexOf(t[3])});
-    return{sec:"gym",title:g.title,ex:g.ex,detail:ph.w===1?"Ligero: deja 3 o 4 repeticiones en recámara.":ph.easy?"Semana ligera: mismos kilos, menos series.":""};}
+  if(t.startsWith("gym")){const nG=weekTypes().filter(x=>x.startsWith("gym")).length;const g=gymEx(hyroxPlan()&&t!=="gymC"?((ph.n+(t==="gymB"?1:0))%2?"H2":"H1"):nG>=3?"split":t==="gymB"?"B":"A",{...ph,slot:"ABC".indexOf(t[3])});
+    return{sec:"gym",title:g.title,ex:g.ex,detail:[g.detail,ph.w===1?"Ligero: deja 3 o 4 repeticiones en recámara.":ph.easy?"Semana ligera: mismos kilos, menos series.":""].filter(Boolean).join(" ")};}
   if(t==="hyb"){
     if(ph.w===1)return{sec:"hybrid",title:"Híbrido corto",detail:"3 rondas de 1 km "+a("race","a ritmo de carrera")+" + "+[HALF[1],HALF[6],HALF[7]].join(", ")+" (una estación por ronda). Corto y con chispa."};
     if(ph.w===3)return{sec:"hybrid",title:"Simulación larga",detail:"6 rondas de 1 km "+a("race","a ritmo de carrera")+" + una estación completa: "+FULL.slice(0,3).concat(FULL.slice(5)).join(", ")+"."};
     if(ph.w===2)return{sec:"hybrid",title:"Media simulación",detail:"4 rondas de 1 km "+a("race","a ritmo de carrera")+" + una estación completa: "+FULL.slice(4).join(", ")+". Ensaya ropa, zapatillas y gel."};
     const o=ph.n*2%8,st=n=>Array.from({length:n},(_,i)=>HALF[(o+i)%8]);
     if(ph.easy||race!=="hyrox")return{sec:"hybrid",title:"Técnica de estaciones",detail:"3 rondas cómodas de 600 m suaves + "+st(2).join(" + ")+". Cuida la técnica, sin buscar fatiga."};
-    if(ph.name==="Construcción")return{sec:"hybrid",title:"Carrera comprometida",detail:"10 min suaves. "+(4+s)+" rondas de 1 km "+a("race","a ritmo de carrera")+" + una estación: "+st(4+s).join(", ")+". 1 min de pausa entre rondas."};
-    return{sec:"hybrid",title:"Estaciones y carrera",detail:"10 min suaves. "+(3+s)+" rondas de 800 m "+a("easy","a ritmo cómodo")+" + "+st(2).join(" + ")+". Pausa de 90 s."};}
+    const sled=!hyroxPlan()?"":(ph.n%2?"Primero fuerza: 5×25 m de sled pull más pesado que en carrera, 2 min de pausa. ":"Primero fuerza: 5×25 m de sled push más pesado que en carrera, 2 min de pausa. ");
+    if(ph.name==="Construcción")return{sec:"hybrid",title:"Carrera comprometida",detail:"10 min suaves. "+sled+(sled?"Después, ":"")+(4+s)+" rondas de 1 km "+a("race","a ritmo de carrera")+" + una estación: "+st(4+s).join(", ")+". 1 min de pausa entre rondas."};
+    return{sec:"hybrid",title:hyroxPlan()?"Fuerza en estaciones y carrera":"Estaciones y carrera",detail:"10 min suaves. "+sled+(sled?"Después, ":"")+(3+s)+" rondas de 800 m "+a("easy","a ritmo cómodo")+" + "+st(2).join(" + ")+". Pausa de 90 s."};}
   const easyR=m=>({sec:"run",title:"Rodaje suave",detail:m+" min "+a("easy","a ritmo de conversación")+". Tienes que poder hablar."});
   const longR=()=>({sec:"run",title:"Tirada larga",detail:(ph.w===1?40:ph.easy?45:(ph.w!=null&&ph.w<8&&race!=="run"?60:55)+s*10)+" min "+a("easy","a ritmo de conversación")+", sin prisa."});
   if(t==="runE")return easyR(ph.easy||ph.w===1?30:40);if(t==="runL")return longR();
   if(ph.w===1)return{sec:"run",title:"Series 4×600 m",detail:"10 min suaves, 4×600 m "+a("fast","a ritmo de 5K")+" con 2 min de trote y 10 min suaves."};
-  if(ph.easy)return easyR(35);
+  if(ph.easy)return hyroxPlan()||race==="run"?{sec:"run",title:"Test de 5 km",detail:"15 min suaves, 5 km al máximo que puedas sostener y 10 min suaves. Apunta solo los 5 km: con ese tiempo se recalculan tus ritmos."}:easyR(35);
   const r=ph.n%(only?3:2);
   if(r===0){const n=ph.name==="Base"||ph.w==null?5+s:4+s,m=ph.name==="Base"||ph.w==null?800:1000;return{sec:"run",title:"Series "+n+"×"+m+" m",detail:"10 min suaves, "+n+"×"+m+" m "+a("fast","a ritmo de 5K")+" con 2 min de trote y 10 min suaves."};}
   if(r===1){const m=(ph.name==="Base"||ph.w==null?18:22)+s*4;return{sec:"run",title:"Tempo "+m+" min",detail:"10 min suaves, "+m+" min "+a("tempo","a ritmo cómodo-duro")+" y 10 min suaves."};}
@@ -629,7 +639,7 @@ function planOn(k){
   return a.filter(x=>x.sec==="rest"||secOn(x.sec)).map(x=>({...x,date:k}));
 }
 const dayTraining=k=>planOn(k).filter(x=>x.sec!=="rest");
-const isKey=x=>x.sec==="hybrid"||/series|tempo|larga|simulaci|competici|comprometida|hyrox/i.test(x.title);
+const isKey=x=>x.sec==="hybrid"||/series|tempo|test|larga|simulaci|competici|comprometida|hyrox/i.test(x.title);
 const dayLogs=k=>["runs","hybrid","gym"].flatMap(kind=>S[kind].filter(e=>e.date.slice(0,10)===k).map(e=>({kind,e})));
 // Une lo planificado con lo registrado: si hay un registro de ese tipo ese día, la sesión cuenta como hecha
 function sessionsOn(k){
@@ -649,7 +659,7 @@ function bestTime(km){const c=S.runs.filter(e=>+e.dist>=km*.995&&+e.dist<=km*1.0
 function raceSplit(){const s=S.settings,T=(+s.raceTarget||0)*60;if(!T||!s.raceDate||(s.raceType||raceKind())!=="hyrox")return null;const km=T*.53/8,f=x=>Math.floor(x/60)+":"+pad(Math.floor(x%60));
   return{km:f(km),run:f(T*.53),st:f(T*.395/8),tr:f(T*.075),pace:f(km-3)+"–"+f(km+5)+"/km"};}
 const hm=m=>Math.floor(m/60)+":"+pad(Math.round(m%60));
-function paces(){const t10=bestTime(10),t5=bestTime(5);const p=t10?t10/10:t5?t5*2.085/10:0;if(!p)return null;
+function paces(){const t10=bestTime(10),t5=bestTime(5);const p=t10&&t5?(t10/10+t5*2.085/10)/2:t10?t10/10:t5?t5*2.085/10:0;if(!p)return null;
   const r=(a,b)=>fmtPace(p*a).replace("/km","")+"–"+fmtPace(p*b);return{easy:r(1.2,1.32),tempo:r(1.03,1.07),fast:r(.92,.96),race:raceSplit()?raceSplit().pace:r(1.12,1.18),easyMin:p*1.2};}
 /* sesiones entre las que elegir */
 function presets(sec){const p=paces(),a=(k,alt)=>p?"a "+p[k]:alt;
@@ -665,7 +675,7 @@ function presets(sec){const p=paces(),a=(k,alt)=>p?"a "+p[k]:alt;
     ["Simulación HYROX parcial","4 rondas de 1 km a ritmo de carrera + 1 estación, sin parar entre medias."],
     ["Técnica de estaciones","30–40 min cómodos: wall balls, remo, SkiErg y sled sin buscar fatiga."]];
   if(sec==="rest")return[["Descanso","Descanso total."],["Descanso activo","20 min de movilidad de cadera, tobillo y espalda, o un paseo."]];
-  return["A","B"].map(w=>{const g=gymEx(w,{n:0,w:null});return[g.title,rtSum(g),g.ex];}).concat(S.routine.map(r=>[r.name,rtSum(r)])).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
+  return(hyroxPlan()?["H1","H2"]:["A","B"]).map(w=>{const g=gymEx(w,phaseOf(foodDay));return[g.title,rtSum(g),g.ex];}).concat(S.routine.map(r=>[r.name,rtSum(r)])).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
 }
 const rtSum=r=>(r.ex||[]).map(x=>x[0].replace(/ \(.*?\)/g,"")).join(" · ");
 function detailOf(x){const ex=exOf(x);if(ex)return ex.map(y=>y[0].replace(/ \(.*?\)/g,"")+" "+y[1]+"×"+y[2]).join(" · ")+(x.detail?". "+x.detail:"");
@@ -726,8 +736,8 @@ function splitHTML(){const x=raceSplit(),s=S.settings;if(!x)return"";return '<di
 const goalName=()=>(GOALS.find(g=>g[0]===(S.profile&&S.profile.goal))||GOALS[0])[1];
 const goalLine=()=>esc((S.settings.raceDate?S.settings.race+", "+fmtShort(parseDT(S.settings.raceDate))+(S.settings.raceTarget?", objetivo "+hm(S.settings.raceTarget):"")+". ":"")+goalName()+". "+(S.profile.flex&&tdays().length>3?(tdays().length-1)+" o "+tdays().length:tdays().length)+" días por semana.");
 /* ---------- navegación ---------- */
-const VIEWS=[["home","Inicio","home","var(--accent)"],["food","Nutrición","food","var(--nut)"],["charts","Gráficas","chart","var(--accent)"]];
-// foodDay es el día seleccionado, compartido por Inicio y Nutrición. La app abre siempre en Inicio y en hoy.
+const VIEWS=[["home","Entrenamiento","gym","var(--accent)"],["food","Nutrición","food","var(--nut)"],["charts","Gráficas","chart","var(--accent)"]];
+// foodDay es el día seleccionado, compartido por Entrenamiento y Nutrición. La app abre siempre en Entrenamiento y en hoy.
 let view="home",foodDay=todayKey(),today0=todayKey(),histAll=false,histKind="all";
 function checkDay(){const t=todayKey();if(t!==today0){foodDay=t;today0=t;if(!sheetEl&&!liveEl)render();}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDay();});addEventListener("pageshow",checkDay);addEventListener("focus",checkDay);setInterval(checkDay,60000);
@@ -780,24 +790,17 @@ function vHome(){
   const {rd,days}=raceInfo(),t=todayKey(),k=foodDay,isT=k===t;const {items,extra}=sessionsOn(k);const ws=weekStart(parseDT(k)),w=weekSummary(ws),pg=weekProgress(ws),ph=phaseOf(k);
   let h='<section class="view home"><div class="hero"'+heroStyle()+"><div><h2>"+(isT?"Hoy, ":"")+fmtDate(parseDT(k))+"</h2>"+(rd&&days>=0?"<p>"+esc(S.settings.race)+(days===0?" es hoy":days===1?" es mañana":" en "+days+" días")+(S.settings.raceTarget?" · objetivo "+hm(S.settings.raceTarget):"")+"</p>":"")+"</div>"+(isT?"":'<button class="mini" data-seld="'+t+'">Volver a hoy</button>')+"</div>"+stripHTML();
   if(S.live)h+='<button class="btn block" data-resume>Seguir con '+esc(S.live.name)+"</button>";
-  if(S.genNew)h+='<div class="note"><p><b>Te he preparado un plan nuevo.</b> '+goalLine()+' Mezcla carrera, gym e híbrido, y las comidas van a juego.</p><div class="row"><button class="btn" data-goals>Revisar</button><button class="btn ghost" data-gennew>Me vale</button></div></div>';
+  if(S.genNew)h+='<div class="note"><p><b>Te he preparado un plan nuevo.</b> '+goalLine()+' Mezcla carrera, gym e híbrido.</p><div class="row"><button class="btn" data-goals>Revisar</button><button class="btn ghost" data-gennew>Me vale</button></div></div>';
   else if(rd&&days<0&&S.raceSeen!==S.settings.raceDate)h+='<div class="note"><p><b>'+esc(S.settings.race)+' ya pasó.</b> Pon tu siguiente objetivo y preparo el plan.</p><div class="row"><button class="btn" data-goals>Poner objetivo</button><button class="btn ghost" data-raceno>Ahora no</button></div></div>';
   const ms=isT&&missed();if(ms)h+='<div class="note"><p><b>Se quedó sin hacer: '+esc(ms.x.title)+"</b> ("+fmtDate(parseDT(ms.x.date))+"). Te cabe "+(ms.to===t?"hoy":"el "+fmtDate(parseDT(ms.to)))+'.</p><div class="row"><button class="btn" data-recover="'+ms.to+"~"+esc(ms.x.id)+'">'+(ms.to===t?"Hacerla hoy":"Pasarla al "+DIA[parseDT(ms.to).getDay()])+'</button><button class="btn ghost" data-skip="'+esc(ms.x.id)+'">Saltarla</button></div></div>';
   h+='<div class="list">'+items.map(x=>sessHTML(x)).join("")+extra.map(l=>itemHTML(l.kind,l.e)).join("")+
     (items.length||extra.length?"":'<div class="empty">No hay plan para este día.</div>')+"</div>";
-  if(secOn("food")&&k<=t)h+=homeFood();
   const tp=isT?tips():[];if(tp.length)h+='<ul class="tips box">'+tp.map(([c,x])=>'<li class="'+c+'">'+esc(x)+"</li>").join("")+"</ul>";
   if(k>=S.genFrom)h+='<div class="wsum"><div class="spread"><div><b>'+ph.name+(ph.w>=0&&ph.w!=null?", "+(ph.w===0?"última semana":"faltan "+(ph.w===1?"1 semana":ph.w+" semanas")):"")+'</b><p class="small muted" style="margin:2px 0 0">'+ph.why+'</p></div><button class="mini" data-plansheet>Ver plan</button></div>';
   else h+='<div class="wsum">';
   h+='<div class="stats s3">'+stat("Sesiones",pg.done,"/ "+Math.max(pg.plan,pg.done))+(secOn("run")?stat("Carrera",num(w.km,1),"km"):"")+stat("Tiempo",Math.round(w.min),"min")+"</div></div>";
   return h+"</section>";
 }
-function homeFood(){const s=goalsOn(foodDay),t=dayTotals(foodDay),g=waterGoal(foodDay),l=(+S.water[foodDay]||0)/1000,log=S.suppLog[foodDay]||{};const left=s.kcal-t.kcal,lp=s.protein-t.p;
-  return '<div class="panel hf"><div class="hf-r"><button class="hf-t" data-go2="food"><span><b class="num">'+num(Math.abs(left))+"</b> kcal "+(left<0?"de más":"por comer")+'</span><span><b class="num">'+num(Math.max(0,lp))+'</b> g de proteína '+(lp<=0?"pendientes, objetivo cumplido":"por comer")+'</span></button><button class="btn" data-add="meals">'+ico("plus")+"Comida</button></div>"+
-   '<div class="hf-r"><div class="hf-t"><span><b class="num">'+num(l,2)+"</b> de "+num(g.total,1)+' L de agua</span><div class="bg"><div class="fg" style="width:'+Math.min(100,l/g.total*100)+'%;background:var(--run)"></div></div></div><button class="btn ghost" data-water="250">+ 250 ml</button></div>'+
-   (S.supps.length?'<div class="row">'+S.supps.map((x,i)=>'<button class="tog" data-supp="'+i+'" aria-pressed="'+!!log[x.n]+'">'+(log[x.n]?"✓ ":"")+esc(x.n.replace(" monohidrato",""))+"</button>").join("")+"</div>":"")+"</div>";
-}
-
 /* ---------- registros y rutina ---------- */
 function histHTML(){const K=[["all","Todo"],["runs","Run"],["hybrid","Híbrido"],["gym","Gym"]].filter(([k])=>k==="all"||secOn(k==="runs"?"run":k));
   const a=(histKind==="all"?["runs","hybrid","gym"]:[histKind]).flatMap(k=>S[k].map(e=>[k,e])).sort((x,y)=>y[1].date.localeCompare(x[1].date));const b=histAll?a:a.slice(0,6);
@@ -851,6 +854,13 @@ function foodIdeasHTML(){
    '<div class="cats">'+FOODCATS.map(c=>'<button data-cat="'+c+'"'+(c===cat?' aria-pressed="true"':' aria-pressed="false"')+">"+c+"</button>").join("")+"</div>"+
    '<div class="dishes">'+list.map(x=>'<div class="dish"><div style="min-width:0"><b>'+esc(x.name)+'</b><span>'+esc(x.desc)+'</span><span class="num mac">'+x.kcal+" kcal · P "+x.p+" · C "+x.c+" · G "+x.f+'</span></div><button class="mini" data-food="'+FOODS.indexOf(x)+'">'+ico("plus")+"Añadir</button></div>").join("")+"</div></div>";
 }
+const REND=[
+ "No entrenes en déficit. Para rendir y ganar fuerza necesitas comer lo que gastas; tus objetivos ya lo tienen en cuenta.",
+ "Hidratos 2 o 3 horas antes del híbrido, las series y la tirada larga, y otra vez al terminar.",
+ "Proteína repartida en 4 comidas para recuperar la fuerza de cada sesión.",
+ "En las simulaciones, ensaya el desayuno y el gel que usarás en la carrera.",
+ "En sesiones de más de 75 minutos o con mucho sudor, añade electrolitos al agua.",
+ "Creatina monohidrato 3–5 g al día, a cualquier hora."];
 const MUSC=[
  "Come un poco por encima de lo que gastas, unas 200–300 kcal. Más no da más músculo, solo más grasa.",
  "Unos 2 g de proteína por kilo al día, repartidos en 4 tomas de 35–45 g.",
@@ -861,7 +871,7 @@ const MUSC=[
  "Creatina monohidrato 3–5 g al día, a cualquier hora. Es el suplemento con más evidencia para fuerza."];
 function nutTipsHTML(){const out=[];
   return '<div class="panel">'+(out.length?'<ul class="tips" style="margin-bottom:14px">'+out.map(([c,x])=>'<li class="'+c+'">'+esc(x)+"</li>").join("")+"</ul>":"")+
-  '<ul class="tips">'+(S.profile&&S.profile.goal==="musc"?MUSC:[
+  '<ul class="tips">'+(S.profile&&S.profile.goal==="musc"?MUSC:S.profile&&S.profile.goal==="rend"?REND:[
    "Proteína alta: unos 2 g por kilo al día, repartidos en 4 tomas de 35–45 g. Es lo que más ayuda a mantener el músculo mientras pierdes grasa.",
    "Déficit pequeño: unas 300–400 kcal por debajo de lo que gastas (ya está contado en tus objetivos). Más agresivo te hará perder fuerza.",
    "Objetivo de ritmo: perder 0,3–0,5 kg por semana. Pésate 3–4 mañanas por semana y mira la media semanal, no el dato de un día.",
@@ -1013,10 +1023,13 @@ function vCharts(){
   (ser.length?card("Sesiones por "+cfg[1],"chart","var(--accent)",sesChart+'<div class="legend">'+(secOn("run")?'<span><i style="background:var(--run)"></i>Run</span>':"")+(secOn("hybrid")?'<span><i style="background:var(--hyb)"></i>Híbrido</span>':"")+(secOn("gym")?'<span><i style="background:var(--gym)"></i>Gym</span>':"")+"</div>"):"")+
   (p?card("Tus ritmos de entreno","run","var(--run)",'<div class="pr">'+[["Suave",p.easy],["Tempo",p.tempo],["Series",p.fast]].map(([l,v])=>'<div><b class="num">'+v.replace("/km","")+"</b><span>"+l+"</span></div>").join("")+'</div><p class="small muted" style="margin:10px 0 0">Min por km, estimados con tus mejores marcas. El plan usa estos ritmos.</p>'):"")+
   (secOn("run")?card("Ritmo · últimas "+runs.length+" carreras","run","var(--run)",runs.length>1?svgPace(runs)+'<p class="small muted" style="margin:8px 0 0">Más arriba es más rápido.</p>':'<div class="empty">Necesitas al menos dos carreras.</div>'):"")+
-  (secOn("gym")?strengthHTML():"")+
+  (secOn("gym")?strengthHTML():"")+(secOn("hybrid")?stationsHTML():"")+
   (secOn("food")?card("Proteína media diaria por "+cfg[1],"food","var(--nut)",sums.some(s=>s.prot>0)?protChart+'<div class="legend"><span><i style="background:var(--nut)"></i>Proteína (g/día)</span><span>- - Objetivo '+goalsOn(todayKey()).protein+' g</span></div>':'<div class="empty">Registra comidas con su proteína para ver esta gráfica.</div>'):"")+weightHTML()+histHTML()+"</section>";
 }
 
+/* estaciones: cuántas veces has trabajado cada una */
+function stationsHTML(){const l=inRange(S.hybrid,addDays(now(),-28),addDays(now(),1)),c=STATIONS.map(([n])=>[n,l.filter(e=>(e.stations||[]).includes(n)).length]),m=Math.max(1,...c.map(x=>x[1]));
+  return card("Estaciones HYROX, 28 días","hybrid","var(--hyb)",'<div class="stn">'+c.map(([n,v])=>"<div><span>"+n+'</span><div class="bg"><div class="fg" style="width:'+v/m*100+'%;background:var(--hyb)"></div></div><b class="num">'+v+"</b></div>").join("")+'</div><p class="small muted" style="margin:10px 0 0">Veces que las has marcado al registrar un híbrido. Las que están a cero son las que más te conviene practicar.</p>');}
 /* peso corporal */
 if(!S.weights||typeof S.weights!=="object")S.weights={};
 function weightHTML(){const a=Object.keys(S.weights).sort().map(k=>({k,v:+S.weights[k]})).slice(-12);
@@ -1322,9 +1335,10 @@ const defDate=()=>view==="home"||view==="food"?(foodDay===todayKey()?toLocalInpu
 
 function addForm(kind,o){
   o=o||{};const e=o.edit||null,date=e?e.date:o.date||defDate();
-  if(kind==="choose"){openSheet(head("Añadir","var(--fg)")+'<div class="choice">'+[["runs","Run","var(--run)","Carrera o rodaje","run"],["hybrid","Híbrido","var(--hyb)","HYROX, estaciones, WOD","hybrid"],["gym","Gym","var(--gym)","Fuerza en sala","gym"],["meals","Comida","var(--nut)","Desayuno, comida, cena…","food"]].filter(x=>secOn(x[4])).map(([k,l,c,d])=>'<button type="button" data-add="'+k+'"><i style="background:'+c+'"></i><b>'+l+'</b><span class="small muted">'+d+"</span></button>").join("")+"</div>");return;}
+  if(kind==="choose"&&view==="food"&&secOn("food"))kind="meals";
+  if(kind==="choose"){openSheet(head("Añadir","var(--fg)")+'<div class="choice">'+[["runs","Run","var(--run)","Carrera o rodaje","run"],["hybrid","Híbrido","var(--hyb)","HYROX, estaciones, WOD","hybrid"],["gym","Gym","var(--gym)","Fuerza en sala","gym"]].filter(x=>secOn(x[4])).map(([k,l,c,d])=>'<button type="button" data-add="'+k+'"><i style="background:'+c+'"></i><b>'+l+'</b><span class="small muted">'+d+"</span></button>").join("")+"</div>");return;}
   if(kind==="runs"){
-    const ty=e?e.type:o.race?"Competición":/serie/i.test(o.title)?"Series":/tempo/i.test(o.title)?"Tempo":/larga/i.test(o.title)?"Tirada larga":"Rodaje";const T=e?+e.time:0,v=x=>x?' value="'+x+'"':"";
+    const ty=e?e.type:o.race?"Competición":/serie/i.test(o.title)?"Series":/^test/i.test(o.title)?"Competición":/tempo/i.test(o.title)?"Tempo":/larga/i.test(o.title)?"Tirada larga":"Rodaje";const T=e?+e.time:0,v=x=>x?' value="'+x+'"':"";
     openSheet(head(e?"Editar carrera":o.title?esc(o.title):"Nueva carrera","var(--run)")+
       fld("f_dist","Distancia (km)",inp("f_dist","text",'inputmode="decimal" autocomplete="off" placeholder="8,0"'+(e?' value="'+String(e.dist).replace(".",",")+'"':"")))+
       '<div class="field"><label>Tiempo</label><div class="grid3 tm"><label class="tmf"><input id="f_h" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Horas"'+v(Math.floor(T/3600))+'><span>h</span></label><label class="tmf"><input id="f_m" type="number" min="0" inputmode="numeric" placeholder="40" aria-label="Minutos"'+v(Math.floor(T%3600/60))+'><span>min</span></label><label class="tmf"><input id="f_s" type="number" min="0" inputmode="numeric" placeholder="46" aria-label="Segundos"'+v(Math.round(T%60))+'><span>s</span></label></div></div><p class="wt-big num" id="f_pace" style="margin:0">—</p>'+
@@ -1450,7 +1464,7 @@ function liveOpen(L){
 
 
 /* ---------- perfil ---------- */
-const GOALS=[["recomp","Ganar fuerza y perder grasa",30,2],["rend","Rendimiento (HYROX / running)",34,1.8],["musc","Ganar músculo y fuerza",34,2],["lose","Perder peso",27,2.2]];
+const GOALS=[["recomp","Ganar fuerza y perder grasa",30,2],["rend","Rendir más: fuerza, ritmo y resistencia",34,1.8],["musc","Ganar músculo y fuerza",34,2],["lose","Perder peso",27,2.2]];
 function calcTargets(w,goal){const g=GOALS.find(x=>x[0]===goal)||GOALS[0];const kcal=Math.round(w*g[2]/50)*50,p=Math.round(w*g[3]),f=Math.round(w*.9);return{kcal,protein:p,fat:f,carbs:Math.max(100,Math.round((kcal-p*4-f*9)/4))};}
 function resizeImage(file,max=1000){return new Promise((ok,ko)=>{const fr=new FileReader();fr.onerror=ko;fr.onload=()=>{const im=new Image();im.onerror=ko;im.onload=()=>{
   const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
@@ -1557,11 +1571,12 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{if(e.target.id==="exsel"){chartEx=e.target.value;render();}});
 $("#btnSettings").addEventListener("click",settingsForm);
-// Arranque pedido por Nico: el 28 dic espalda y un rodaje; pierna y empuje pasa al sábado. Una sola vez y sin pisar cambios suyos
-if(OWNER()&&!S.start28){S.start28=true;const a="2026-12-28",b="2027-01-02",r=S.routine.find(x=>x.focus==="Tirón");
-  if(r&&!S.planEdits[a]&&!S.planEdits[b]&&!S.done[planId({...planOn(a)[0],date:a})]&&!dayLogs(b).length){const legs=planOn(a).find(x=>x.sec==="gym");
-    setDay(a,[{sec:"gym",title:r.name},{sec:"run",title:"Rodaje suave",detail:"25–30 min "+(paces()?"a "+paces().easy:"a ritmo de conversación")+", después de la espalda. Tienes que poder hablar."}]);
-    if(legs&&secOn("gym"))S.planEdits[b]=[{...clean(legs),opt:true}];}
+// Pedido por Nico el 28 dic: empezar con espalda y rodaje, y objetivo principal rendir en HYROX. Una sola vez y sin pisar cambios suyos
+if(OWNER()&&!S.start28){S.start28=true;const a="2026-12-28",r=S.routine.find(x=>x.focus==="Tirón");
+  if(r&&!S.planEdits[a]&&!S.done[planId({...planOn(a)[0],date:a})])setDay(a,[{sec:"gym",title:r.name},{sec:"run",title:"Rodaje suave",detail:"25–30 min "+(paces()?"a "+paces().easy:"a ritmo de conversación")+", después de la espalda. Tienes que poder hablar."}]);
+  save();}
+if(OWNER()&&!S.goalHyrox){S.goalHyrox=true;S.profile.goal="rend";const b="2027-01-02",x=(S.planEdits[b]||[])[0];
+  if(x&&x.opt&&x.title==="Fuerza: pierna y empuje")delete S.planEdits[b];
   save();}
 render();
 if(FIRST)onboarding();
