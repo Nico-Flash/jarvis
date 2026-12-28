@@ -1,4 +1,4 @@
-const C="jarvis-e9144e62";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
+const C="jarvis-77dc6efa";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting();});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim();});
 // Red primero para recibir las versiones nuevas; si en 2,5 s no responde (sótano del gym), usa la copia guardada
